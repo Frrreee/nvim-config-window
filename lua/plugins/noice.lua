@@ -266,6 +266,27 @@ return {
 
                 routes = {
                     ----------------------------------------------------------------
+                    -- Suppress "Press ENTER"-triggering msg_show noise.
+                    -- These are file-info / written notices that arrive before
+                    -- Noice fully owns the UI and cause the prompt with
+                    -- cmdheight=0.
+                    ----------------------------------------------------------------
+
+                    {
+                        filter = {
+                            event = "msg_show",
+                            kind = "",           -- plain echo messages (file read info, etc.)
+                            any = {
+                                { find = "%d+L, %d+B" },        -- "10L, 300B" file-info
+                                { find = "^/" },                  -- search wrapping messages
+                                { find = "^[/?]" },
+                                { find = "already at" },          -- search wrap "already at top"
+                            },
+                        },
+                        opts = { skip = true },
+                    },
+
+                    ----------------------------------------------------------------
                     -- Ignore noisy terminal DSR warning.
                     ----------------------------------------------------------------
 

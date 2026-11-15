@@ -51,7 +51,7 @@ opt.confirm        = true                               -- prompt before losing 
 opt.completeopt    = { "menuone", "noselect" } -- nvim-cmp friendly
 opt.pumheight      = 10                        -- max items in popup menu
 opt.pumblend       = 0                         -- crisp float edges matching theme background
-opt.shortmess:append("c")                      -- suppress completion messages
+opt.shortmess:append("cIFW")                   -- c: completion msgs, I: intro screen, F: file info on open, W: written msgs
 opt.updatetime     = 250                       -- snappier diagnostics and git updates
 opt.timeoutlen     = 300                       -- faster which-key popup and mappings
 opt.splitkeep      = "screen"                  -- avoid layout jumps when opening or closing splits
