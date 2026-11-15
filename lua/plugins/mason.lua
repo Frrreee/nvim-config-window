@@ -36,6 +36,7 @@ return {
                 "emmet-language-server",
                 "eslint-lsp",
                 "html-lsp",
+                "intelephense",
                 "json-lsp",
                 "lua-language-server",
                 "marksman",

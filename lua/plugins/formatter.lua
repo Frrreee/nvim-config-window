@@ -41,12 +41,14 @@ return {
 
                 sql = { "sql_formatter" },
 
+                php = { "php_cs_fixer", lsp_format = "fallback" },
+
                 yaml = { "prettierd", "prettier", stop_after_first = true },
             },
 
             formatters = {
                 -- Respect a project's .clang-format when one exists; otherwise
-                -- fall back to a reasonable LLVM-based style.
+                -- fall back to a reasonable LLVM-based style with 4-space indent.
                 clang_format = {
                     prepend_args = function(self, ctx)
                         local bufnr = vim.api.nvim_get_current_buf()
@@ -67,6 +69,104 @@ return {
                         return {
                             "--style={BasedOnStyle: LLVM, IndentWidth: 4, TabWidth: 4, UseTab: Never, AccessModifierOffset: -4}",
                         }
+                    end,
+                },
+
+                -- Default to 4 spaces when no project-level config (.prettierrc, package.json,
+                -- or .editorconfig) is present. When a project configuration exists, let Prettier
+                -- discover and apply it naturally without overriding.
+                prettier = {
+                    prepend_args = function(self, ctx)
+                        local bufnr = vim.api.nvim_get_current_buf()
+                        if vim.b[bufnr]._prettier_has_config == nil then
+                            local config_files = {
+                                ".prettierrc",
+                                ".prettierrc.json",
+                                ".prettierrc.yml",
+                                ".prettierrc.yaml",
+                                ".prettierrc.json5",
+                                ".prettierrc.js",
+                                ".prettierrc.cjs",
+                                ".prettierrc.mjs",
+                                ".prettierrc.toml",
+                                "prettier.config.js",
+                                "prettier.config.cjs",
+                                "prettier.config.mjs",
+                                ".editorconfig",
+                            }
+                            local root = vim.fs.root(ctx.dirname, function(name, path)
+                                if vim.tbl_contains(config_files, name) then
+                                    return true
+                                end
+                                if name == "package.json" then
+                                    local f = io.open(vim.fs.joinpath(path, name), "r")
+                                    if f then
+                                        local content = f:read("*a")
+                                        f:close()
+                                        local ok, data = pcall(vim.json.decode, content)
+                                        if ok and data and data.prettier then
+                                            return true
+                                        end
+                                    end
+                                end
+                                return false
+                            end)
+                            vim.b[bufnr]._prettier_has_config = (root ~= nil)
+                        end
+
+                        if vim.b[bufnr]._prettier_has_config then
+                            return {}
+                        end
+
+                        return { "--tab-width", "4", "--use-tabs", "false" }
+                    end,
+                },
+
+                prettierd = {
+                    prepend_args = function(self, ctx)
+                        local bufnr = vim.api.nvim_get_current_buf()
+                        if vim.b[bufnr]._prettier_has_config == nil then
+                            local config_files = {
+                                ".prettierrc",
+                                ".prettierrc.json",
+                                ".prettierrc.yml",
+                                ".prettierrc.yaml",
+                                ".prettierrc.json5",
+                                ".prettierrc.js",
+                                ".prettierrc.cjs",
+                                ".prettierrc.mjs",
+                                ".prettierrc.toml",
+                                "prettier.config.js",
+                                "prettier.config.cjs",
+                                "prettier.config.mjs",
+                                ".editorconfig",
+                            }
+                            local root = vim.fs.root(ctx.dirname, function(name, path)
+                                if vim.tbl_contains(config_files, name) then
+                                    return true
+                                end
+                                if name == "package.json" then
+                                    local f = io.open(vim.fs.joinpath(path, name), "r")
+                                    if f then
+                                        local content = f:read("*a")
+                                        f:close()
+                                        local ok, data = pcall(vim.json.decode, content)
+                                        if ok and data and data.prettier then
+                                            return true
+                                        end
+                                    end
+                                end
+                                return false
+                            end)
+                            vim.b[bufnr]._prettier_has_config = (root ~= nil)
+                        end
+
+                        if vim.b[bufnr]._prettier_has_config then
+                            return {}
+                        end
+
+                        -- prettierd requires `--flag=value` syntax
+                        return { "--tab-width=4", "--use-tabs=false" }
                     end,
                 },
             },

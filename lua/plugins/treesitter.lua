@@ -35,6 +35,8 @@ return {
                 "markdown_inline",
                 "mermaid",
                 -- "norg",
+                "php",
+                "php_only",
                 "python",
                 "qmljs",
                 "query",

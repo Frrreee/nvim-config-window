@@ -53,7 +53,7 @@ require("lazy").setup({
                 "matchit",
                 "matchparen",
                 "netrwPlugin",
-                "editorconfig",
+                -- "editorconfig" is enabled to respect project .editorconfig files
                 -- "rplugin" must stay enabled: molten-nvim is a Python remote plugin
                 "spellfile",
                 "tarPlugin",

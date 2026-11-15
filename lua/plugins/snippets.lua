@@ -16,6 +16,9 @@ return {
         })
 
         require("luasnip.loaders.from_vscode").lazy_load()
+        -- Extend PHP with phpdoc snippets from friendly-snippets
+        luasnip.filetype_extend("php", { "phpdoc" })
+
         require("luasnip.loaders.from_lua").load({
             paths = vim.fn.stdpath("config") .. "/lua/snippets",
         })

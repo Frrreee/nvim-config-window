@@ -140,12 +140,14 @@ vim.api.nvim_create_autocmd("FileType", {
 
 vim.api.nvim_create_autocmd("FileType", {
     group = language_group,
-    pattern = { "lua", "python", "sh", "bash", "zsh", "javascript", "typescript", "javascriptreact", "typescriptreact", "c", "cpp" },
+    pattern = { "lua", "python", "sh", "bash", "zsh", "javascript", "typescript", "javascriptreact", "typescriptreact", "c", "cpp", "php" },
     callback = function()
         vim.opt_local.colorcolumn = "100"
-        vim.opt_local.shiftwidth = 4
-        vim.opt_local.tabstop = 4
-        vim.opt_local.softtabstop = 4
-        vim.opt_local.expandtab = true
+        if not vim.b.editorconfig then
+            vim.opt_local.shiftwidth = 4
+            vim.opt_local.tabstop = 4
+            vim.opt_local.softtabstop = 4
+            vim.opt_local.expandtab = true
+        end
     end,
 })

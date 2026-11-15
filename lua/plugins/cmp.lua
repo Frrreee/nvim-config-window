@@ -115,9 +115,12 @@ return {
         },
 
         sources = {
-            default = { "lsp", "snippets", "path", "buffer", "copilot", "lazydev" },
+            default = { "snippets", "lsp", "path", "buffer", "copilot", "lazydev" },
 
             providers = {
+                snippets = {
+                    score_offset = 100,
+                },
                 lsp = {
                     name = "lsp",
                     module = "blink.cmp.sources.lsp",
