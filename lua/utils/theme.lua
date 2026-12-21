@@ -1232,19 +1232,21 @@ function M.setup()
 
     -- Live-reload: when matugen regenerates colors it sends SIGUSR1 to all nvim
     -- instances. Re-apply the matugen theme so the new palette takes effect.
-    vim.api.nvim_create_autocmd("Signal", {
-        group = vim.api.nvim_create_augroup("matugen_live_reload", { clear = true }),
-        pattern = "SIGUSR1",
-        callback = function()
-            if vim.g.preferred_theme == "matugen" then
-                local transparent = vim.g.preferred_transparent == true
-                apply_theme("matugen", transparent)
-                apply_editor_chrome(transparent)
-                vim.api.nvim_exec_autocmds("User", { pattern = "StatusStyleChanged" })
-                vim.notify("Matugen colors reloaded", vim.log.levels.INFO, { title = "Theme" })
-            end
-        end,
-    })
+    if vim.fn.has("unix") == 1 then
+        vim.api.nvim_create_autocmd("Signal", {
+            group = vim.api.nvim_create_augroup("matugen_live_reload", { clear = true }),
+            pattern = "SIGUSR1",
+            callback = function()
+                if vim.g.preferred_theme == "matugen" then
+                    local transparent = vim.g.preferred_transparent == true
+                    apply_theme("matugen", transparent)
+                    apply_editor_chrome(transparent)
+                    vim.api.nvim_exec_autocmds("User", { pattern = "StatusStyleChanged" })
+                    vim.notify("Matugen colors reloaded", vim.log.levels.INFO, { title = "Theme" })
+                end
+            end,
+        })
+    end
 
     vim.api.nvim_create_user_command("ThemePicker", function()
         M.select()

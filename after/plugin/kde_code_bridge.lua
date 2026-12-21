@@ -1,5 +1,19 @@
+if vim.fn.has("unix") ~= 1 then
+    return
+end
+
+local device_id = vim.env.KDE_CONNECT_DEVICE_ID or vim.g.kde_code_bridge_device_id
+if not device_id or device_id == "" then
+    return
+end
+
 vim.opt.runtimepath:append(vim.fn.stdpath("data") .. "/site/pack/kde-code-bridge/start/kde-code-bridge")
 
-require("kde_code_bridge").setup({
-  device_id = "679e4df0ed4f4b78955678d331b341da",
+local ok, bridge = pcall(require, "kde_code_bridge")
+if not ok then
+    return
+end
+
+bridge.setup({
+    device_id = device_id,
 })

@@ -32,6 +32,16 @@ M.check = function()
         if vim.fn.executable("winget") == 1 then
             vim.health.ok("Winget package manager detected")
         end
+        if vim.fn.executable("scoop") == 1 then
+            vim.health.ok("Scoop package manager detected: " .. vim.fn.exepath("scoop"))
+        else
+            vim.health.info("Scoop not found in PATH (optional Windows package manager)")
+        end
+        if vim.fn.executable("pwsh") == 1 then
+            vim.health.ok("PowerShell 7+ (pwsh) detected: " .. vim.fn.exepath("pwsh"))
+        else
+            vim.health.info("pwsh not found; falling back to Windows PowerShell 5.1 if present")
+        end
     end
 
     -- Terminal & Graphics Environment
@@ -41,7 +51,11 @@ M.check = function()
     elseif vim.env.KITTY_PID then
         vim.health.ok("Terminal Emulator: Kitty (Kitty Graphics Protocol supported)")
     elseif vim.env.WEZTERM_PANE then
-        vim.health.ok("Terminal Emulator: WezTerm (Terminal Graphics supported)")
+        vim.health.ok("Terminal Emulator: WezTerm (Kitty Graphics Protocol supported)")
+    elseif vim.env.WT_SESSION then
+        vim.health.info(
+            "Terminal Emulator: Windows Terminal (Kitty Graphics Protocol unsupported; use WezTerm for inline images)"
+        )
     else
         vim.health.info("Terminal: " .. term_program)
     end
@@ -81,6 +95,7 @@ M.check = function()
     local has_clang = vim.fn.executable("clang") == 1
     local has_gcc = vim.fn.executable("gcc") == 1
     local has_cl = vim.fn.executable("cl") == 1
+    local has_zig = vim.fn.executable("zig") == 1
 
     if has_clang then
         vim.health.ok("Clang compiler detected: " .. vim.fn.exepath("clang"))
@@ -88,9 +103,11 @@ M.check = function()
         vim.health.ok("GCC compiler detected: " .. vim.fn.exepath("gcc"))
     elseif has_cl then
         vim.health.ok("MSVC compiler detected: " .. vim.fn.exepath("cl"))
+    elseif has_zig then
+        vim.health.ok("Zig compiler detected (cc): " .. vim.fn.exepath("zig"))
     else
         vim.health.warn(
-            "No C/C++ compiler detected in PATH (clang/gcc/cl). Required for Treesitter parser compilation."
+            "No C/C++ compiler detected in PATH (clang/gcc/cl/zig). Required for Treesitter parser compilation."
         )
     end
 
@@ -123,10 +140,10 @@ M.check = function()
     -- ── Python Virtual Environment (Molten & Jupyter) ──────────────
     vim.health.start("Python Virtual Environment (Molten & Jupyter)")
 
-    local python_path = vim.fn.expand("~/.venvs/neovim/bin/python")
-    if vim.fn.executable(python_path) ~= 1 then
-        python_path = vim.fn.expand("~/.venvs/neovim/Scripts/python.exe")
-    end
+    local platform = require("utils.platform")
+    local home = platform.home()
+    local python_path = platform.is_win and vim.fs.joinpath(home, ".venvs", "neovim", "Scripts", "python.exe")
+        or vim.fs.joinpath(home, ".venvs", "neovim", "bin", "python")
 
     if vim.fn.executable(python_path) == 1 then
         vim.health.ok("Dedicated Python virtual environment found: " .. python_path)
@@ -138,10 +155,8 @@ M.check = function()
         vim.health.error("No python3 provider detected.")
     end
 
-    local jupytext_path = vim.fn.expand("~/.venvs/neovim/bin/jupytext")
-    if vim.fn.executable(jupytext_path) ~= 1 then
-        jupytext_path = vim.fn.expand("~/.venvs/neovim/Scripts/jupytext.exe")
-    end
+    local jupytext_path = platform.is_win and vim.fs.joinpath(home, ".venvs", "neovim", "Scripts", "jupytext.exe")
+        or vim.fs.joinpath(home, ".venvs", "neovim", "bin", "jupytext")
     if vim.fn.executable(jupytext_path) == 1 or vim.fn.executable("jupytext") == 1 then
         vim.health.ok("Jupytext installed (Molten notebook conversion supported)")
     else
@@ -178,6 +193,39 @@ M.check = function()
     if vim.fn.executable("cmake") == 1 and vim.fn.executable("ninja") == 1 then
         vim.health.ok("CMake and Ninja detected for C/C++ project build automation")
     end
+
+    -- ── Lua & Optional Language / Domain Runtimes ──────────────────
+    vim.health.start("Lua & Optional Toolchains")
+
+    local function check_opt(bin_name, desc, alt_bin)
+        local found = vim.fn.executable(bin_name) == 1
+        local active = bin_name
+        if not found and alt_bin and vim.fn.executable(alt_bin) == 1 then
+            found = true
+            active = alt_bin
+        end
+        if found then
+            vim.health.ok(desc .. " (" .. active .. "): " .. vim.fn.exepath(active))
+        else
+            vim.health.info(desc .. " (" .. bin_name .. ") not found (optional)")
+        end
+    end
+
+    check_opt("lua", "Lua interpreter")
+    check_opt("luajit", "LuaJIT runtime")
+    check_opt("luarocks", "LuaRocks package manager")
+    check_opt("pio", "PlatformIO CLI")
+    local mysql_bin = platform.mysql_bin()
+    if mysql_bin then
+        vim.health.ok("MariaDB/MySQL client: " .. mysql_bin)
+    else
+        vim.health.info("MariaDB/MySQL client (mariadb/mysql) not found (optional)")
+    end
+    check_opt("php", "PHP CLI")
+    check_opt("deno", "Deno runtime")
+    check_opt("go", "Go toolchain")
+    check_opt("rustc", "Rust compiler")
+    check_opt("report-tool", "Custom report-tool CLI")
 end
 
 return M

@@ -1,3 +1,5 @@
+local platform = require("utils.platform")
+
 return {
     "linux-cultist/venv-selector.nvim",
 
@@ -27,7 +29,11 @@ return {
 
                 venv = vim.fs.normalize(venv)
 
-                local python = vim.fs.joinpath(venv, "bin", "python")
+                local python = vim.fs.joinpath(
+                    venv,
+                    platform.is_win and "Scripts" or "bin",
+                    platform.is_win and "python.exe" or "python"
+                )
 
                 if vim.fn.executable(python) ~= 1 then
                     vim.notify(
@@ -160,18 +166,21 @@ return {
                             { text = true },
                             finish
                         )
-                    elseif vim.fn.executable("python3") == 1 then
-                        vim.system(
-                            { "python3", "-m", "venv", venv_path },
-                            { text = true },
-                            finish
-                        )
                     else
-                        vim.notify(
-                            "Neither 'uv' nor 'python3' is available",
-                            vim.log.levels.ERROR,
-                            { title = "Python" }
-                        )
+                        local sys_python = platform.system_python()
+                        if sys_python then
+                            vim.system(
+                                { sys_python, "-m", "venv", venv_path },
+                                { text = true },
+                                finish
+                            )
+                        else
+                            vim.notify(
+                                "Neither 'uv' nor Python is available",
+                                vim.log.levels.ERROR,
+                                { title = "Python" }
+                            )
+                        end
                     end
                 end)
             end,
@@ -190,21 +199,9 @@ return {
                     return
                 end
 
-                local python = vim.fn.exepath("python3")
+                local python = platform.venv_python() or platform.system_python()
 
-                if vim.env.VIRTUAL_ENV and vim.env.VIRTUAL_ENV ~= "" then
-                    local venv_python = vim.fs.joinpath(
-                        vim.env.VIRTUAL_ENV,
-                        "bin",
-                        "python"
-                    )
-
-                    if vim.fn.executable(venv_python) == 1 then
-                        python = venv_python
-                    end
-                end
-
-                if python == "" then
+                if not python or python == "" then
                     vim.notify(
                         "No Python interpreter found",
                         vim.log.levels.ERROR,
@@ -288,21 +285,9 @@ return {
                     return
                 end
 
-                local python = vim.fn.exepath("python3")
+                local python = platform.venv_python() or platform.system_python()
 
-                if vim.env.VIRTUAL_ENV and vim.env.VIRTUAL_ENV ~= "" then
-                    local venv_python = vim.fs.joinpath(
-                        vim.env.VIRTUAL_ENV,
-                        "bin",
-                        "python"
-                    )
-
-                    if vim.fn.executable(venv_python) == 1 then
-                        python = venv_python
-                    end
-                end
-
-                if python == "" then
+                if not python or python == "" then
                     vim.notify(
                         "No Python interpreter found",
                         vim.log.levels.ERROR,
@@ -384,21 +369,9 @@ return {
                     return
                 end
 
-                local python = vim.fn.exepath("python3")
+                local python = platform.venv_python() or platform.system_python()
 
-                if vim.env.VIRTUAL_ENV and vim.env.VIRTUAL_ENV ~= "" then
-                    local venv_python = vim.fs.joinpath(
-                        vim.env.VIRTUAL_ENV,
-                        "bin",
-                        "python"
-                    )
-
-                    if vim.fn.executable(venv_python) == 1 then
-                        python = venv_python
-                    end
-                end
-
-                if python == "" then
+                if not python or python == "" then
                     vim.notify(
                         "No Python interpreter found",
                         vim.log.levels.ERROR,

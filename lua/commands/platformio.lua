@@ -2,6 +2,8 @@
 -- PlatformIO integration: the single embedded-development backend.
 -- Neovim is the UI layer; PlatformIO (pio) is the source of truth.
 
+local platform = require("utils.platform")
+
 local M = {}
 
 -- ── Lazy plugin accessors ──────────────────────────────────────
@@ -32,7 +34,7 @@ end
 local function get_project_root()
     local cwd = vim.fn.getcwd()
     -- Check cwd first (most common case)
-    if vim.fn.filereadable(cwd .. "/platformio.ini") == 1 then
+    if vim.fn.filereadable(vim.fs.joinpath(cwd, "platformio.ini")) == 1 then
         return cwd
     end
     -- Walk upward
@@ -94,7 +96,7 @@ function M.init_platformio_project()
             prompt = "Project already initialized.",
         }, function(choice)
             if choice == "Open src/main.cpp" then
-                local main = root .. "/src/main.cpp"
+                local main = vim.fs.joinpath(root, "src", "main.cpp")
                 if vim.fn.filereadable(main) == 1 then
                     vim.cmd("edit " .. vim.fn.fnameescape(main))
                 else
@@ -126,18 +128,26 @@ function M.init_platformio_project()
             framework = framework and framework:match("^%s*(.-)%s*$") or ""
 
             -- Build `pio project init` command
-            local cmd = string.format("pio project init --board %s", board)
+            local kind = platform.shell_kind()
+            local cmd = string.format("pio project init --board %s", platform.quote(board, kind))
             if framework ~= "" then
-                cmd = cmd .. " --project-option 'framework=" .. framework .. "'"
+                cmd = cmd .. " --project-option " .. platform.quote("framework=" .. framework, kind)
             end
             -- Always init in CWD
-            cmd = cmd .. " --project-dir " .. vim.fn.shellescape(cwd)
+            cmd = cmd .. " --project-dir " .. platform.quote(cwd, kind)
 
             notify_info(string.format("Initializing project in %s (board: %s%s)…",
                 cwd, board, framework ~= "" and ", framework: " .. framework or ""))
 
+            local done_cmd
+            if kind == "cmd" then
+                done_cmd = cmd .. " & echo. & echo === Done. Press q to close ==="
+            else
+                done_cmd = cmd .. "; echo ''; echo " .. platform.quote("=== Done. Press q to close ===", kind)
+            end
+
             -- Run in a terminal so the user can see PlatformIO's output live
-            run_in_terminal(cmd .. "; echo ''; echo '=== Done. Press q to close ==='", {
+            run_in_terminal(done_cmd, {
                 direction = "horizontal",
                 size = 20,
                 close_on_exit = false,
@@ -145,11 +155,11 @@ function M.init_platformio_project()
 
             -- After a delay, verify the project was created and refresh state
             vim.defer_fn(function()
-                local ini = cwd .. "/platformio.ini"
+                local ini = vim.fs.joinpath(cwd, "platformio.ini")
                 if vim.fn.filereadable(ini) == 1 then
                     notify_info("Project created. Refreshing LSP…")
                     -- Refresh clangd: generate compile_commands.json
-                    vim.system({ "pio", "run", "--target", "compiledb" }, { cwd = cwd }, function(obj)
+                    vim.system(platform.resolve_cmd("pio", { "run", "--target", "compiledb" }), { cwd = cwd }, function(obj)
                         if obj.code ~= 0 then
                             notify_warn("compile_commands.json generation failed — clangd accuracy may be limited")
                         else
@@ -162,7 +172,7 @@ function M.init_platformio_project()
                     end)
 
                     -- Open src/main.cpp if it exists
-                    local main = cwd .. "/src/main.cpp"
+                    local main = vim.fs.joinpath(cwd, "src", "main.cpp")
                     if vim.fn.filereadable(main) == 1 then
                         vim.schedule(function()
                             vim.cmd("edit " .. vim.fn.fnameescape(main))
@@ -183,7 +193,7 @@ function M.build_platformio()
         return
     end
     notify_info("Building…")
-    run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run", {
+    run_in_terminal(platform.shell_cd_run(root, { "pio run" }), {
         direction = "horizontal",
         size = 15,
     })
@@ -196,7 +206,7 @@ function M.rebuild_platformio()
         return
     end
     notify_info("Rebuilding (clean + build)…")
-    run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run --target clean && pio run", {
+    run_in_terminal(platform.shell_cd_run(root, { "pio run --target clean", "pio run" }), {
         direction = "horizontal",
         size = 15,
     })
@@ -209,7 +219,7 @@ function M.clean_build_platformio()
         return
     end
     notify_info("Cleaning build artifacts…")
-    run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run --target clean", {
+    run_in_terminal(platform.shell_cd_run(root, { "pio run --target clean" }), {
         direction = "horizontal",
         size = 15,
     })
@@ -224,7 +234,7 @@ function M.upload_platformio()
         return
     end
 
-    vim.system({ "pio", "device", "list" }, { text = true, cwd = root }, function(result)
+    vim.system(platform.resolve_cmd("pio", { "device", "list" }), { text = true, cwd = root }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
                 notify_error("Failed to list devices: " .. (result.stderr or ""))
@@ -236,7 +246,7 @@ function M.upload_platformio()
             if #devices == 0 then
                 -- No devices found; let PlatformIO use its configured upload_port
                 notify_info("No serial devices detected — using PlatformIO default port")
-                run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run --target upload", {
+                run_in_terminal(platform.shell_cd_run(root, { "pio run --target upload" }), {
                     direction = "horizontal",
                     size = 15,
                 })
@@ -247,7 +257,7 @@ function M.upload_platformio()
                 -- Only one device — no need for a picker
                 local port = devices[1].port
                 notify_info("Uploading to " .. port)
-                run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run --target upload --upload-port " .. vim.fn.shellescape(port), {
+                run_in_terminal(platform.shell_cd_run(root, { "pio run --target upload --upload-port " .. platform.quote(port) }), {
                     direction = "horizontal",
                     size = 15,
                 })
@@ -263,7 +273,7 @@ function M.upload_platformio()
                     picker:close()
                     local port = item.value
                     notify_info("Uploading to " .. port)
-                    run_in_terminal("cd " .. vim.fn.shellescape(root) .. " && pio run --target upload --upload-port " .. vim.fn.shellescape(port), {
+                    run_in_terminal(platform.shell_cd_run(root, { "pio run --target upload --upload-port " .. platform.quote(port) }), {
                         direction = "horizontal",
                         size = 15,
                     })
@@ -282,7 +292,7 @@ function M.serial_monitor_platformio()
         return
     end
 
-    vim.system({ "pio", "device", "list" }, { text = true, cwd = root }, function(result)
+    vim.system(platform.resolve_cmd("pio", { "device", "list" }), { text = true, cwd = root }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
                 notify_error("Failed to list devices: " .. (result.stderr or ""))
@@ -297,13 +307,14 @@ function M.serial_monitor_platformio()
                     default = "115200",
                 }, function(baud)
                     baud = (baud and baud ~= "") and baud or "115200"
-                    local cmd = "cd " .. vim.fn.shellescape(root) .. " && pio device monitor"
+                    local kind = platform.shell_kind()
+                    local monitor_cmd = "pio device monitor"
                     if port then
-                        cmd = cmd .. " --port " .. vim.fn.shellescape(port)
+                        monitor_cmd = monitor_cmd .. " --port " .. platform.quote(port, kind)
                     end
-                    cmd = cmd .. " --baud " .. baud
+                    monitor_cmd = monitor_cmd .. " --baud " .. platform.quote(baud, kind)
                     notify_info("Opening monitor" .. (port and " on " .. port or "") .. " @ " .. baud)
-                    run_in_terminal(cmd, { direction = "vertical", size = 40 })
+                    run_in_terminal(platform.shell_cd_run(root, { monitor_cmd }, kind), { direction = "vertical", size = 40 })
                 end)
             end
 
@@ -337,7 +348,7 @@ function M.upload_and_monitor_platformio()
         return
     end
 
-    vim.system({ "pio", "device", "list" }, { text = true, cwd = root }, function(result)
+    vim.system(platform.resolve_cmd("pio", { "device", "list" }), { text = true, cwd = root }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
                 notify_error("Failed to list devices: " .. (result.stderr or ""))
@@ -347,10 +358,12 @@ function M.upload_and_monitor_platformio()
             local devices = parse_devices(result.stdout or "")
 
             local function do_upload_monitor(port)
-                local cmd = "cd " .. vim.fn.shellescape(root) .. " && pio run --target upload"
-                if port then cmd = cmd .. " --upload-port " .. vim.fn.shellescape(port) end
-                cmd = cmd .. " && pio device monitor"
-                if port then cmd = cmd .. " --port " .. vim.fn.shellescape(port) end
+                local kind = platform.shell_kind()
+                local upload_cmd = "pio run --target upload"
+                if port then upload_cmd = upload_cmd .. " --upload-port " .. platform.quote(port, kind) end
+                local monitor_cmd = "pio device monitor"
+                if port then monitor_cmd = monitor_cmd .. " --port " .. platform.quote(port, kind) end
+                local cmd = platform.shell_cd_run(root, { upload_cmd, monitor_cmd }, kind)
                 notify_info("Uploading then monitoring" .. (port and " on " .. port or ""))
                 run_in_terminal(cmd, { direction = "horizontal", size = 15 })
             end
@@ -382,7 +395,7 @@ function M.select_device()
         return
     end
 
-    vim.system({ "pio", "device", "list" }, { text = true, cwd = root }, function(result)
+    vim.system(platform.resolve_cmd("pio", { "device", "list" }), { text = true, cwd = root }, function(result)
         vim.schedule(function()
             if result.code ~= 0 then
                 notify_error("Failed to list devices: " .. (result.stderr or ""))
@@ -426,7 +439,7 @@ function M.libraries_marketplace()
 
         if choice == "List installed libraries" then
             notify_info("Fetching installed libraries…")
-            vim.system({ "pio", "lib", "list", "--json-output" }, { text = true, cwd = root }, function(result)
+            vim.system(platform.resolve_cmd("pio", { "lib", "list", "--json-output" }), { text = true, cwd = root }, function(result)
                 vim.schedule(function()
                     if result.code ~= 0 then
                         notify_error("Failed to list libraries: " .. (result.stderr or ""))
@@ -462,7 +475,7 @@ function M.libraries_marketplace()
                 if not query or query:match("^%s*$") then return end
                 query = query:match("^%s*(.-)%s*$")
                 notify_info("Searching for: " .. query)
-                vim.system({ "pio", "lib", "search", query, "--json-output" }, { text = true }, function(result)
+                vim.system(platform.resolve_cmd("pio", { "lib", "search", query, "--json-output" }), { text = true }, function(result)
                     vim.schedule(function()
                         if result.code ~= 0 then
                             notify_error("Library search failed: " .. (result.stderr or ""))
@@ -488,7 +501,7 @@ function M.libraries_marketplace()
                                 picker:close()
                                 local lib_id = item.value
                                 notify_info("Installing " .. lib_id .. "…")
-                                vim.system({ "pio", "lib", "install", lib_id }, { text = true, cwd = root }, function(install_result)
+                                vim.system(platform.resolve_cmd("pio", { "lib", "install", lib_id }), { text = true, cwd = root }, function(install_result)
                                     vim.schedule(function()
                                         if install_result.code ~= 0 then
                                             notify_error("Installation failed: " .. (install_result.stderr or ""))
@@ -516,7 +529,7 @@ function M.refresh_clangd()
         return
     end
     notify_info("Generating compile_commands.json…")
-    vim.system({ "pio", "run", "--target", "compiledb" }, { text = true, cwd = root }, function(obj)
+    vim.system(platform.resolve_cmd("pio", { "run", "--target", "compiledb" }), { text = true, cwd = root }, function(obj)
         vim.schedule(function()
             if obj.code ~= 0 then
                 notify_error("compile_commands.json generation failed:\n" .. (obj.stderr or ""))
@@ -539,7 +552,7 @@ function M.project_info()
     end
 
     -- Read platformio.ini and show it in a floating buffer
-    local ini = root .. "/platformio.ini"
+    local ini = vim.fs.joinpath(root, "platformio.ini")
     if vim.fn.filereadable(ini) == 0 then
         notify_error("platformio.ini not found in " .. root)
         return

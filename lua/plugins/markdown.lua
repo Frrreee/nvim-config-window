@@ -488,7 +488,10 @@ return {
             "markdown",
         },
 
-        build = "cd app && npm install",
+        build = function(plugin)
+            local platform = require("utils.platform")
+            vim.system(platform.resolve_cmd("npm", { "install" }), { cwd = vim.fs.joinpath(plugin.dir, "app") }):wait()
+        end,
 
         init = function()
             vim.g.mkdp_filetypes = {
@@ -505,6 +508,8 @@ return {
             -- Zen Browser
             if vim.fn.executable("zen") == 1 then
                 vim.g.mkdp_browser = "zen"
+            elseif vim.fn.executable("zen.exe") == 1 then
+                vim.g.mkdp_browser = "zen.exe"
             elseif vim.fn.executable("zen-browser") == 1 then
                 vim.g.mkdp_browser = "zen-browser"
             end

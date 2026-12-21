@@ -35,7 +35,7 @@ return {
                 local buf_name = vim.api.nvim_buf_get_name(buf)
 
                 -- Don't save temporary files or empty buffers
-                if buf_name == "" or buf_name:match("^/tmp/") or buf_name:match("^%[") then
+                if buf_name == "" or require("utils.platform").is_temp_path(buf_name) or buf_name:match("^%[") then
                     return false
                 end
 

@@ -16,13 +16,22 @@ return {
         -- so clangd automatically picks up the compilation database.
         local function sync_compile_commands()
             local cwd = vim.fn.getcwd()
-            local build_db = cwd .. "/build/compile_commands.json"
-            local root_db  = cwd .. "/compile_commands.json"
+            local build_db = vim.fs.joinpath(cwd, "build", "compile_commands.json")
+            local root_db = vim.fs.joinpath(cwd, "compile_commands.json")
 
             if vim.fn.filereadable(build_db) == 1 then
-                -- Prefer a symlink so edits to the build db are reflected instantly
-                if vim.fn.filereadable(root_db) == 0 and vim.fn.isdirectory(root_db) == 0 then
-                    vim.fn.system({ "ln", "-sf", build_db, root_db })
+                -- Prefer a symlink so edits to the build db are reflected instantly;
+                -- fall back to copying on Windows without Developer Mode / admin rights.
+                local stat = vim.uv.fs_lstat(root_db)
+                if stat and (stat.type == "link" or stat.type == "file") then
+                    pcall(vim.uv.fs_unlink, root_db)
+                end
+
+                if not stat or stat.type == "link" or stat.type == "file" then
+                    local ok = vim.uv.fs_symlink(build_db, root_db)
+                    if not ok then
+                        vim.uv.fs_copyfile(build_db, root_db)
+                    end
                 end
 
                 -- Notify active clangd clients to refresh their compilation database

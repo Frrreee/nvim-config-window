@@ -24,6 +24,8 @@ local function resize_explorer(delta)
     end
 end
 
+local platform = require("utils.platform")
+
 return {
     "folke/snacks.nvim",
     priority = 1000,
@@ -128,7 +130,8 @@ return {
                 {
                     pane = 2,
                     section = "terminal",
-                    cmd = vim.fn.executable("colorscript") == 1 and "colorscript -e square" or "echo ''",
+                    enabled = vim.fn.executable("colorscript") == 1,
+                    cmd = "colorscript -e square",
                     height = 5,
                     padding = 1,
                 },
@@ -170,8 +173,8 @@ return {
         gh = { enabled = false }, -- prefer gh CLI directly over in-editor GitHub integration
         gitbrowse = { enabled = true },
         image = {
-            enabled = true,
-            force = true,
+            enabled = platform.has_kitty_graphics(),
+            force = platform.has_kitty_graphics(),
             formats = { "png", "jpg", "jpeg", "gif", "bmp", "webp", "tiff", "svg", "avif" },
             doc = {
                 enabled = true,

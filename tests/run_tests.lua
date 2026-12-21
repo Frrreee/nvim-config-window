@@ -69,6 +69,8 @@ local function assert_not_nil(val, msg)
     end
 end
 
+local platform = require("utils.platform")
+
 -- ============================================================================
 -- 1. CORE & ENVIRONMENT TESTS
 -- ============================================================================
@@ -85,6 +87,63 @@ describe("Core Options & Settings", function()
     it("should have essential global variables initialized", function()
         assert_not_nil(vim.g.mapleader, "mapleader should be set")
         assert_not_nil(vim.g.maplocalleader, "maplocalleader should be set")
+    end)
+end)
+
+describe("Cross-platform helpers (lua/utils/platform.lua)", function()
+    it("home() and temp_dir() should return non-empty strings", function()
+        local home = platform.home()
+        local tmp = platform.temp_dir()
+        assert_true(type(home) == "string" and #home > 0, "platform.home() should return a non-empty string")
+        assert_true(type(tmp) == "string" and #tmp > 0, "platform.temp_dir() should return a non-empty string")
+    end)
+
+    it("is_temp_path() should recognize temp directories and respect boundaries", function()
+        local tmp_file = vim.fs.joinpath(platform.temp_dir(), "nvim_test_sample.lua")
+        assert_true(platform.is_temp_path(tmp_file), "file inside temp_dir should be temp")
+        assert_true(platform.is_temp_path("/tmp/nvim_test_sample.lua"), "/tmp path should be temp")
+        assert_false(platform.is_temp_path(""), "empty string should not be temp")
+        assert_false(platform.is_temp_path(nil), "nil should not be temp")
+        assert_false(platform.is_temp_path("/tmp_not_really/file.lua"), "boundary prefix should not match /tmp")
+    end)
+
+    it("shell_kind() should return a supported shell identifier", function()
+        local kind = platform.shell_kind()
+        local valid = { pwsh = true, powershell = true, cmd = true, posix = true }
+        assert_true(valid[kind] == true, "unexpected shell_kind: " .. tostring(kind))
+    end)
+
+    it("quote() should quote strings safely per shell kind", function()
+        assert_eq(platform.quote("a'b", "pwsh"), "'a''b'", "pwsh quoting")
+        assert_eq(platform.quote("a'b", "powershell"), "'a''b'", "powershell quoting")
+        assert_eq(platform.quote("a'b", "posix"), "'a'\\''b'", "posix quoting")
+        local cmd_q = platform.quote('a "b"', "cmd")
+        assert_true(type(cmd_q) == "string" and cmd_q:sub(1, 1) == '"' and cmd_q:sub(-1) == '"', "cmd quoting should wrap in double quotes")
+    end)
+
+    it("shell_cd_run() should build valid commands for each shell kind", function()
+        local pwsh_cmd = platform.shell_cd_run("C:/proj", { "echo 1", "echo 2" }, "pwsh")
+        assert_true(pwsh_cmd:find("Set%-Location") ~= nil, "pwsh should use Set-Location")
+        assert_true(pwsh_cmd:find("&&") ~= nil, "pwsh should chain with &&")
+
+        local ps5_cmd = platform.shell_cd_run("C:/proj", { "echo 1", "echo 2" }, "powershell")
+        assert_true(ps5_cmd:find("Set%-Location") ~= nil, "powershell should use Set-Location")
+        assert_true(ps5_cmd:find("if %(%$%?%)") ~= nil, "powershell 5.1 should guard chaining with if ($?)")
+
+        local cmd_cmd = platform.shell_cd_run("C:/proj", { "echo 1", "echo 2" }, "cmd")
+        assert_true(cmd_cmd:find("cd /d") ~= nil, "cmd should use cd /d")
+        assert_true(cmd_cmd:find("&&") ~= nil, "cmd should chain with &&")
+
+        local posix_cmd = platform.shell_cd_run("/tmp/proj", { "echo 1", "echo 2" }, "posix")
+        assert_true(posix_cmd:find("^cd ") ~= nil, "posix should start with cd")
+        assert_true(posix_cmd:find("&&") ~= nil, "posix should chain with &&")
+    end)
+
+    it("resolve_cmd() should return an argv list table", function()
+        local argv = platform.resolve_cmd("git", { "--version" })
+        assert_true(type(argv) == "table" and #argv >= 2, "resolve_cmd should return argv list")
+        assert_true(type(argv[1]) == "string" and #argv[1] > 0, "argv[1] should be a non-empty command string")
+        assert_eq(argv[#argv], "--version", "args should be preserved")
     end)
 end)
 
@@ -195,7 +254,7 @@ describe("Conform.nvim Formatter Configurations", function()
         it(string.format("should list valid formatters for '%s' without assertion errors", ft), function()
             local buf = vim.api.nvim_create_buf(false, true)
             vim.bo[buf].filetype = ft
-            vim.api.nvim_buf_set_name(buf, "/tmp/test_file." .. ft)
+            vim.api.nvim_buf_set_name(buf, vim.fs.joinpath(platform.temp_dir(), "test_file." .. ft))
 
             local ok, result = pcall(conform.list_formatters_for_buffer, buf)
             assert_true(ok, string.format("list_formatters_for_buffer failed for %s: %s", ft, tostring(result)))
@@ -260,8 +319,12 @@ describe("Dadbod & MariaDB Utilities (lua/utils/dadbod.lua)", function()
     local dadbod = require("utils.dadbod")
 
     -- Tests that query a live server only run when MariaDB answers
-    vim.fn.system(dadbod.get_mysql_bin() .. " -u root -s -N -e 'SELECT 1;'")
-    local db_up = vim.v.shell_error == 0
+    local mysql_bin = (dadbod.get_mysql_bin and dadbod.get_mysql_bin()) or platform.mysql_bin()
+    local db_up = false
+    if mysql_bin then
+        vim.fn.system({ mysql_bin, "-u", "root", "-s", "-N", "-e", "SELECT 1;" })
+        db_up = vim.v.shell_error == 0
+    end
     local function db_it(name, fn)
         if db_up then
             it(name, fn)
@@ -290,7 +353,7 @@ describe("Dadbod & MariaDB Utilities (lua/utils/dadbod.lua)", function()
     end)
 
     db_it("describe table should fetch schema correctly from MariaDB", function()
-        local schema = vim.fn.systemlist("mariadb -D ccet_committees -t -e 'DESCRIBE Committees;'")
+        local schema = vim.fn.systemlist({ mysql_bin, "-D", "ccet_committees", "-t", "-e", "DESCRIBE Committees;" })
         assert_true(#schema > 0, "DESCRIBE Committees should return schema lines")
         local header_found = false
         local col_found = false
@@ -304,7 +367,7 @@ describe("Dadbod & MariaDB Utilities (lua/utils/dadbod.lua)", function()
 
     db_it("run_sql should execute queries and populate [SQL Output] buffer", function()
         local buf = vim.api.nvim_create_buf(false, true)
-        vim.api.nvim_buf_set_name(buf, "/tmp/test_query.sql")
+        vim.api.nvim_buf_set_name(buf, vim.fs.joinpath(platform.temp_dir(), "test_query.sql"))
         vim.bo[buf].filetype = "sql"
         vim.b[buf].db = "mariadb://root@127.0.0.1:3306/ccet_committees"
         vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "SELECT Committee_ID, Committee FROM Committees LIMIT 2;" })
@@ -346,9 +409,9 @@ describe("Dadbod & MariaDB Utilities (lua/utils/dadbod.lua)", function()
         vim.api.nvim_buf_delete(buf, { force = true })
     end)
 
-    it("run_sql should support continuous reruns without creating duplicate buffers", function()
+    db_it("run_sql should support continuous reruns without creating duplicate buffers", function()
         local buf = vim.api.nvim_create_buf(false, true)
-        vim.api.nvim_buf_set_name(buf, "/tmp/test_rerun_suite.sql")
+        vim.api.nvim_buf_set_name(buf, vim.fs.joinpath(platform.temp_dir(), "test_rerun_suite.sql"))
         vim.bo[buf].filetype = "sql"
         vim.b[buf].db = "mariadb://root@127.0.0.1:3306/ccet_committees"
 
@@ -445,7 +508,11 @@ end)
 describe("Keymap documentation", function()
     -- LspAttach maps only exist in buffers with a language server
     local lsp_keys = {}
-    local lsp_src = io.open(vim.fn.stdpath("config") .. "/lua/plugins/lsp.lua"):read("*a")
+    local lsp_file = io.open(vim.fs.joinpath(vim.fn.stdpath("config"), "lua", "plugins", "lsp.lua"), "r")
+    local lsp_src = lsp_file and lsp_file:read("*a") or ""
+    if lsp_file then
+        lsp_file:close()
+    end
     for key in lsp_src:gmatch('map_lsp%([^,{]+,%s*"([^"]+)"') do
         lsp_keys[key] = true
     end
@@ -487,7 +554,11 @@ describe("Keymap documentation", function()
     end)
 
     it("every key in the README key tables should exist", function()
-        local readme = io.open(vim.fn.stdpath("config") .. "/README.md"):read("*a")
+        local readme_file = io.open(vim.fs.joinpath(vim.fn.stdpath("config"), "README.md"), "r")
+        local readme = readme_file and readme_file:read("*a") or ""
+        if readme_file then
+            readme_file:close()
+        end
         local not_keys = { ["git-delta"] = true, ["zen-browser"] = true, ["<leader>z"] = true, ["<C-w>="] = true }
         local buffer_local = vim.tbl_extend("force", { ["<leader>nr"] = true, ["<Esc><Esc>"] = true }, lsp_keys)
         local missing, seen = {}, {}

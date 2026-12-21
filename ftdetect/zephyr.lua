@@ -6,7 +6,7 @@ vim.filetype.add({
         dtsi = "dts", -- Device Tree include
         conf = function(path)
             -- Zephyr .conf files (prj.conf, boards/*.conf) are Kconfig fragments
-            if path:match("prj%.conf") or path:match("boards/") then
+            if path:match("prj%.conf") or path:match("boards[/\\]") then
                 return "kconfig"
             end
             return "conf"

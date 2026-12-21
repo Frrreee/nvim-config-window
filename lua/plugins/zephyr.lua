@@ -75,11 +75,12 @@ return {
 
             -- Scan available boards from the Zephyr SDK
             local function get_boards()
-                local zephyr_base = vim.env.ZEPHYR_BASE or (vim.env.HOME .. "/ncs/zephyr")
+                local platform = require("utils.platform")
+                local zephyr_base = vim.fs.normalize(vim.env.ZEPHYR_BASE or vim.fs.joinpath(platform.home(), "ncs", "zephyr"))
                 local boards = {}
                 -- Scan both Zephyr and nRF SDK board directories
                 local board_dirs = {
-                    zephyr_base .. "/boards",
+                    vim.fs.joinpath(zephyr_base, "boards"),
                     zephyr_base:gsub("/zephyr$", "/nrf/boards"),
                 }
                 for _, dir in ipairs(board_dirs) do

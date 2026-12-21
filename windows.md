@@ -36,7 +36,7 @@ A comprehensive, step-by-step installation, optimization, and aesthetic configur
 Running a modern Neovim setup on Windows requires bridging system-level dependencies (compilers, terminal capabilities, font glyphs, and Python bindings). This guide ensures:
 - Zero errors during Treesitter parser compilation.
 - Proper diagnostic and UI icons via Nerd Fonts.
-- Rich terminal graphics and transparency through Windows Terminal.
+- Rich terminal graphics and transparency through **WezTerm** (inline images) or **Windows Terminal** (transparency & Nerd Fonts; lacks Kitty graphics protocol).
 - Instant access using system-wide `Ctrl+G` keybinds.
 
 ---
@@ -65,10 +65,31 @@ winget install Neovim.Neovim Git.Git BurntSushi.ripgrep.MSVC sharkdp.fd tree-sit
 | **LLVM / Clang** | `LLVM.LLVM` | C/C++ compiler for compiling Treesitter grammars & C code |
 | **Lazygit** | `JesseDuffield.lazygit` | Floating terminal Git UI (`<leader>gl`) |
 | **7-Zip** | `7zip.7zip` | Archive extraction for Mason tool installations |
-| **Windows Terminal** | `Microsoft.WindowsTerminal` | GPU-accelerated modern terminal emulator |
+| **Windows Terminal** | `Microsoft.WindowsTerminal` | GPU-accelerated modern terminal emulator *(no Kitty graphics protocol; use **WezTerm** for inline images)* |
+| **WezTerm** *(optional)* | `wez.wezterm` | Recommended terminal emulator for Kitty graphics protocol (`snacks.image`, `molten-nvim`) |
+| **PowerShell 7 (`pwsh`)** | `Microsoft.PowerShell` | Preferred native shell on Windows (`vim.o.shell` falls back to Windows PowerShell 5.1) |
+| **win32yank** *(optional)* | `equalsraf.win32yank` | Fast clipboard helper for Neovim yank/paste integration |
+| **diffutils** *(optional)* | `scoop install diffutils` | Provides `diff` for `undotree` diff panel |
+| **git-delta** *(optional)* | `dandavison.delta` | Enhanced side-by-side diffs in `tiny-code-action.nvim` |
+| **Lua / LuaJIT / LuaRocks** *(optional)* | `scoop install lua luajit luarocks` | Standalone Lua tooling, syntax checking (`luac`), and rock management |
 | **JetBrains Mono Nerd Font** | `NerdFonts.JetBrainsMono` | High-fidelity patched developer font with icons |
 
-*(Alternative package managers: `scoop install neovim git ripgrep fd tree-sitter nodejs python lazygit llvm 7zip` or `choco install neovim git ripgrep fd treesitter nodejs python lazygit llvm 7zip`)*
+*(Alternative package managers: `scoop install neovim git ripgrep fd tree-sitter nodejs python lazygit llvm 7zip pwsh win32yank diffutils delta lua luajit luarocks` or `choco install neovim git ripgrep fd treesitter nodejs python lazygit llvm 7zip`)*
+
+### Optional Language & Workflow Toolchains
+
+Install only the toolchains you use:
+
+| Tool | Used By | Notes |
+| :--- | :--- | :--- |
+| **PlatformIO CLI (`pio`)** | `lua/commands/platformio.lua` | Embedded builds, flashing, and serial monitor (auto-adds `%USERPROFILE%\.platformio\penv\Scripts`) |
+| **MariaDB / MySQL Client** | `dadbod`, `sql_schema.lua` | Required for interactive SQL queries; honors `MARIADB_USER` / `MARIADB_PASSWORD` |
+| **PHP** | `dev_server.lua` | Built-in PHP dev server |
+| **Deno** | `code_runner` | TypeScript single-file execution |
+| **Go / Rust (`rustc`, `cargo`)** | `code_runner` | Single-file Go/Rust compilation and running |
+| **CMake + Ninja** | `cmake-tools.nvim` | C/C++ CMake configure, build, and `compile_commands.json` sync |
+| **`report-tool`** | `utils/report_tool.lua` | Optional custom Markdown-to-PDF tool; cleanly skipped with a warning if absent |
+| **`kde_code_bridge`** | `after/plugin/kde_code_bridge.lua` | Linux/KDE Connect-only; automatically gated off on Windows |
 
 ---
 
@@ -100,8 +121,11 @@ python -m venv "$HOME\.venvs\neovim"
 # 2. Upgrade pip
 & "$HOME\.venvs\neovim\Scripts\pip.exe" install --upgrade pip
 
-# 3. Install pynvim, Jupyter, and rendering dependencies
-& "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+# 3. Install pynvim and Jupyter core dependencies
+& "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+
+# Optional (only needed for SVG/LaTeX output rendering in Molten; may require native libs on Windows):
+# & "$HOME\.venvs\neovim\Scripts\pip.exe" install cairosvg pnglatex
 ```
 
 ---
@@ -128,7 +152,8 @@ On first launch, `lazy.nvim` will automatically clone all plugins and Mason will
 
 ## 5. Windows Terminal Aesthetic Setup
 
-To match the clean, frosted aesthetic shown in the screenshots, configure Windows Terminal with acrylic transparency, custom padding, and the Nerd Font.
+> [!NOTE]
+> **Windows Terminal does not support the Kitty graphics protocol.** Inline image rendering (`snacks.image` and `molten-nvim` image output) requires **WezTerm** (`wez.wezterm`). In Windows Terminal, `molten-nvim` runs without inline terminal images.
 
 <p align="center">
   <img src="assets/theme.png" alt="Theme & Aesthetic Visuals" width="100%" />
@@ -310,7 +335,6 @@ Get-Command node, npm
 **Symptom**: `lazy.nvim` cannot clone plugins or `:ConfigUpdate` fails.  
 **Fix**: Add Git's command directory to your PATH:
 - `C:\Program Files\Git\cmd`
-- `C:\Program Files\Git\bin`
 
 ---
 

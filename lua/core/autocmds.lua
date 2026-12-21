@@ -1,11 +1,15 @@
+local platform = require("utils.platform")
+
 -- ── Reset Terminal Colors on Exit ────────────────────────────
 -- Fixes Kitty/Wezterm background color bleeding when closing Neovim
 vim.api.nvim_create_autocmd("VimLeave", {
     group = vim.api.nvim_create_augroup("RestoreTerminalColors", { clear = true }),
     callback = function()
-        io.stdout:write("\27]111\27\\") -- Reset background
-        io.stdout:write("\27]110\27\\") -- Reset foreground
-        io.stdout:write("\27]112\27\\") -- Reset cursor
+        if #vim.api.nvim_list_uis() > 0 and platform.has_kitty_graphics() then
+            io.stdout:write("\27]111\27\\") -- Reset background
+            io.stdout:write("\27]110\27\\") -- Reset foreground
+            io.stdout:write("\27]112\27\\") -- Reset cursor
+        end
     end,
 })
 
@@ -13,7 +17,11 @@ vim.api.nvim_create_autocmd("User", {
     pattern = "VeryLazy",
     once = true,
     callback = function()
-        if vim.fn.executable("zen-browser") == 1 then
+        if platform.is_win then
+            if vim.fn.executable("zen.exe") == 1 then
+                vim.env.BROWSER = "zen.exe"
+            end
+        elseif vim.fn.executable("zen-browser") == 1 then
             vim.env.BROWSER = "zen-browser"
         elseif vim.fn.executable("zen") == 1 then
             vim.env.BROWSER = "zen"

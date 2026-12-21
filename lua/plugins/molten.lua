@@ -1,5 +1,6 @@
--- Kitty graphics protocol is the configured image backend
-local image_backend = "kitty"
+local platform = require("utils.platform")
+-- Kitty graphics protocol is the configured image backend (fallback to "none" when unsupported)
+local image_backend = platform.has_kitty_graphics() and "kitty" or "none"
 local image_enabled = image_backend ~= "none"
 
 local function jupytext_bin()
@@ -62,8 +63,14 @@ local function percent_path(ipynb_path)
 end
 
 local function ensure_jupyter_dirs()
-    local config_dir = vim.fn.expand("~/.jupyter")
-    local runtime_dir = vim.fn.expand("~/.local/share/jupyter/runtime")
+    local config_dir = vim.env.JUPYTER_CONFIG_DIR
+        or (platform.is_win
+            and vim.fs.joinpath(vim.env.APPDATA or platform.home(), "jupyter")
+            or vim.fn.expand("~/.jupyter"))
+    local runtime_dir = vim.env.JUPYTER_RUNTIME_DIR
+        or (platform.is_win
+            and vim.fs.joinpath(vim.fn.stdpath("data"), "jupyter", "runtime")
+            or vim.fn.expand("~/.local/share/jupyter/runtime"))
 
     vim.fn.mkdir(config_dir, "p")
     vim.fn.mkdir(runtime_dir, "p")

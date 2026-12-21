@@ -8,12 +8,20 @@ return {
     },
     config = function()
         local auto_session = require("auto-session")
+        local platform = require("utils.platform")
+        local home = platform.home()
 
         auto_session.setup({
             auto_restore = false,
             auto_save = true,
             auto_create = true,
-            suppressed_dirs = { "~/", "~/Dev/", "~/Downloads", "~/Documents", "~/Desktop/" },
+            suppressed_dirs = {
+                vim.fs.normalize(home),
+                vim.fs.normalize(vim.fs.joinpath(home, "Dev")),
+                vim.fs.normalize(vim.fs.joinpath(home, "Downloads")),
+                vim.fs.normalize(vim.fs.joinpath(home, "Documents")),
+                vim.fs.normalize(vim.fs.joinpath(home, "Desktop")),
+            },
             -- Lets barbar store its buffer order in a session global (needs "globals" in sessionoptions)
             pre_save_cmds = {
                 function()

@@ -16,6 +16,8 @@
 --   }
 -- ============================================================================
 
+local platform = require("utils.platform")
+
 local M = {}
 
 -- Default configuration.
@@ -46,16 +48,34 @@ local function get_db_name()
     return name, db_url
 end
 
-local function get_mysql_bin()
-    local xampp_mysql = "/opt/lampp/bin/mysql"
-    if vim.fn.executable(xampp_mysql) == 1 then
-        return xampp_mysql
-    elseif vim.fn.executable("mariadb") == 1 then
-        return "mariadb"
-    elseif vim.fn.executable("mysql") == 1 then
-        return "mysql"
+local function build_mysql_args(extra_args)
+    local user = vim.env.MARIADB_USER or "root"
+    local pass = vim.env.MARIADB_PASSWORD
+    if pass == "" then
+        pass = nil
     end
-    return "mysql"
+    local _, db_url = get_db_name()
+    if db_url and db_url ~= "" then
+        local auth = db_url:match("^%w+://([^@]+)@")
+        if auth then
+            local u, p = auth:match("^([^:]+):(.*)$")
+            if u then
+                user = u
+                pass = (p ~= "") and p or nil
+            else
+                user = auth
+                pass = nil
+            end
+        end
+    end
+    local args = { "-u", user }
+    if pass then
+        table.insert(args, "-p" .. pass)
+    end
+    for _, a in ipairs(extra_args) do
+        table.insert(args, a)
+    end
+    return args
 end
 
 local function ensure_schema_buf()
@@ -134,9 +154,15 @@ end
 -- ---------------------------------------------------------------------------
 
 function M.get_tables(db_name)
-    local bin = get_mysql_bin()
-    local cmd = string.format("%s -u root -D %s -s -N -e 'SHOW TABLES;'", bin, vim.fn.shellescape(db_name))
+    local bin = platform.mysql_bin()
+    if not bin then
+        return {}
+    end
+    local cmd = vim.list_extend({ bin }, build_mysql_args({ "-D", db_name, "-s", "-N", "-e", "SHOW TABLES;" }))
     local result = vim.fn.systemlist(cmd)
+    if vim.v.shell_error ~= 0 then
+        return {}
+    end
     local tables = {}
     for _, t in ipairs(result) do
         local n = vim.trim(t)
@@ -148,14 +174,15 @@ function M.get_tables(db_name)
 end
 
 function M.get_columns(db_name, table_name)
-    local bin = get_mysql_bin()
-    local cmd = string.format(
-        "%s -u root -D %s -t -e %s",
-        bin,
-        vim.fn.shellescape(db_name),
-        vim.fn.shellescape("DESCRIBE `" .. table_name .. "`;")
-    )
+    local bin = platform.mysql_bin()
+    if not bin then
+        return {}
+    end
+    local cmd = vim.list_extend({ bin }, build_mysql_args({ "-D", db_name, "-t", "-e", "DESCRIBE `" .. table_name .. "`;" }))
     local result = vim.fn.systemlist(cmd)
+    if vim.v.shell_error ~= 0 then
+        return {}
+    end
     -- Skip the header and separator lines from DESCRIBE output.
     local columns = {}
     for _, line in ipairs(result) do
@@ -390,8 +417,8 @@ function M.pick_columns(db_name, table_name)
                 picker:close()
                 -- Insert the column name at cursor in the current SQL buffer.
                 local bufnr = vim.api.nvim_get_current_buf()
-                local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-                vim.api.nvim_buf_set_text(bufnr, row - 1, col, row - 1, col, { col })
+                local row, c = unpack(vim.api.nvim_win_get_cursor(0))
+                vim.api.nvim_buf_set_text(bufnr, row - 1, c, row - 1, c, { col })
                 vim.notify("Inserted column: " .. col, vim.log.levels.INFO, { title = "SQL Schema" })
             end,
         },

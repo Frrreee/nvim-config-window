@@ -1,23 +1,43 @@
+local platform = require("utils.platform")
+
 local M = {}
 
 local output_bufnr = nil
 local output_winid = nil
 
-function M.get_mysql_bin()
-    local xampp_mysql = "/opt/lampp/bin/mysql"
-    if vim.fn.executable(xampp_mysql) == 1 then
-        return xampp_mysql
-    elseif vim.fn.executable("mariadb") == 1 then
-        return "mariadb"
-    elseif vim.fn.executable("mysql") == 1 then
-        return "mysql"
+M.get_mysql_bin = platform.mysql_bin
+
+local function get_db_auth()
+    local user = vim.env.MARIADB_USER or "root"
+    local pass = vim.env.MARIADB_PASSWORD
+    if pass and pass == "" then
+        pass = nil
     end
-    return "mysql"
+    return user, pass
+end
+
+local function build_mysql_args(extra_args)
+    local user, pass = get_db_auth()
+    local args = { "-u", user }
+    if pass then
+        table.insert(args, "-p" .. pass)
+    end
+    for _, a in ipairs(extra_args) do
+        table.insert(args, a)
+    end
+    return args
 end
 
 function M.get_databases()
     local bin = M.get_mysql_bin()
-    local result = vim.fn.systemlist(bin .. " -u root -s -N -e 'SHOW DATABASES;'")
+    if not bin then
+        return {}
+    end
+    local cmd = vim.list_extend({ bin }, build_mysql_args({ "-s", "-N", "-e", "SHOW DATABASES;" }))
+    local result = vim.fn.systemlist(cmd)
+    if vim.v.shell_error ~= 0 then
+        return {}
+    end
     local ignored = {
         information_schema = true,
         performance_schema = true,
@@ -39,7 +59,7 @@ function M.select_database(callback)
     local databases = M.get_databases()
 
     if #databases == 0 then
-        vim.notify("No databases found in MariaDB. Is XAMPP running?", vim.log.levels.WARN, { title = "Dadbod / SQL" })
+        vim.notify("No databases found in MariaDB. Is MariaDB/MySQL running?", vim.log.levels.WARN, { title = "Dadbod / SQL" })
         return
     end
 
@@ -51,7 +71,9 @@ function M.select_database(callback)
     }, function(choice)
         if choice then
             local bufnr = vim.api.nvim_get_current_buf()
-            vim.b[bufnr].db = "mariadb://root@127.0.0.1:3306/" .. choice
+            local user, pass = get_db_auth()
+            local auth = pass and (user .. ":" .. pass) or user
+            vim.b[bufnr].db = "mariadb://" .. auth .. "@127.0.0.1:3306/" .. choice
             pcall(vim.fn["vim_dadbod_completion#fetch"], bufnr)
             vim.notify("Connected to: " .. choice, vim.log.levels.INFO, { title = "Dadbod / SQL" })
             if callback then
@@ -68,9 +90,13 @@ function M.view_table_schema()
     local bin = M.get_mysql_bin()
 
     local function show_schema_for_db(selected_db)
-        local cmd = string.format("%s -u root -D %s -s -N -e 'SHOW TABLES;'", bin, vim.fn.shellescape(selected_db))
+        if not bin then
+            vim.notify("MariaDB/MySQL client not found in PATH.", vim.log.levels.WARN, { title = "Schema Viewer" })
+            return
+        end
+        local cmd = vim.list_extend({ bin }, build_mysql_args({ "-D", selected_db, "-s", "-N", "-e", "SHOW TABLES;" }))
         local tables = vim.fn.systemlist(cmd)
-        if #tables == 0 then
+        if vim.v.shell_error ~= 0 or #tables == 0 then
             vim.notify("No tables found in " .. selected_db, vim.log.levels.WARN, { title = "Schema Viewer" })
             return
         end
@@ -82,7 +108,7 @@ function M.view_table_schema()
             end,
         }, function(table_name)
             if not table_name then return end
-            local desc_cmd = string.format("%s -u root -D %s -t -e %s", bin, vim.fn.shellescape(selected_db), vim.fn.shellescape("DESCRIBE `" .. table_name .. "`;"))
+            local desc_cmd = vim.list_extend({ bin }, build_mysql_args({ "-D", selected_db, "-t", "-e", "DESCRIBE `" .. table_name .. "`;" }))
             local schema = vim.fn.systemlist(desc_cmd)
 
             local float_buf = vim.api.nvim_create_buf(false, true)
@@ -212,8 +238,12 @@ function M.run_sql(mode)
     end
 
     local bin = M.get_mysql_bin()
+    if not bin then
+        vim.notify("MariaDB/MySQL client not found in PATH.", vim.log.levels.ERROR, { title = "SQL Runner" })
+        return
+    end
     local start_time = vim.uv.hrtime()
-    local cmd = { bin, "-u", "root", "-D", db_name, "-t", "-e", sql }
+    local cmd = vim.list_extend({ bin }, build_mysql_args({ "-D", db_name, "-t", "-e", sql }))
 
     vim.notify("Executing query on [" .. db_name .. "]... 󱐌", vim.log.levels.INFO, { title = "SQL Runner" })
 

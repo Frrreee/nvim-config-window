@@ -1,5 +1,28 @@
 local opt          = vim.opt
 
+-- ── Windows Shell (PowerShell) ──────────────────────────────
+if vim.fn.has("win32") == 1 then
+    local win_shell = vim.fn.executable("pwsh") == 1 and "pwsh"
+        or (vim.fn.executable("powershell") == 1 and "powershell" or nil)
+    if win_shell then
+        opt.shell = win_shell
+        local pwsh_style = ""
+        if win_shell == "pwsh" then
+            pwsh_style = "$PSStyle.OutputRendering='PlainText';"
+            vim.env.__SuppressAnsiEscapeSequences = 1
+        end
+        opt.shellcmdflag = "-NoLogo -NoProfile -ExecutionPolicy RemoteSigned -Command "
+            .. "[Console]::InputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new();"
+            .. pwsh_style
+            .. "$PSDefaultParameterValues['Out-File:Encoding']='utf8';"
+            .. "Remove-Item Alias:tee -ErrorAction SilentlyContinue;"
+        opt.shellredir = '2>&1 | %%{ "$_" } | Out-File %s; exit $LastExitCode'
+        opt.shellpipe = '2>&1 | %%{ "$_" } | Tee-Object %s; exit $LastExitCode'
+        opt.shellquote = ""
+        opt.shellxquote = ""
+    end
+end
+
 -- ── Appearance ──────────────────────────────────────────────
 opt.background     = "dark" -- tell Neovim explicitly so it skips the DSR terminal query (fixes E1568)
 opt.termguicolors  = true  -- 24-bit RGB colours (needed by most themes)

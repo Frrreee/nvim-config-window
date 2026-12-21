@@ -1,3 +1,5 @@
+local platform = require("utils.platform")
+
 local M = {}
 
 local function notify(msg, level)
@@ -6,6 +8,10 @@ end
 
 function M.build(opts)
     opts = opts or {}
+    if vim.fn.executable("report-tool") ~= 1 then
+        notify("report-tool executable not found in PATH.", vim.log.levels.WARN)
+        return
+    end
     local file = vim.api.nvim_buf_get_name(0)
     if file == "" or not (vim.endswith(file, ".md") or vim.endswith(file, ".markdown")) then
         notify("Current buffer is not a markdown file.", vim.log.levels.WARN)
@@ -17,10 +23,11 @@ function M.build(opts)
         vim.cmd("silent write")
     end
 
-    local cmd = { "report-tool", file }
+    local args = { file }
     if opts.pdf then
-        table.insert(cmd, "--pdf")
+        table.insert(args, "--pdf")
     end
+    local cmd = platform.resolve_cmd("report-tool", args)
 
     notify("Building report for " .. vim.fn.fnamemodify(file, ":t") .. "...", vim.log.levels.INFO)
 
@@ -50,7 +57,7 @@ function M.build(opts)
                 if opts.open_pdf then
                     local pdf_file = vim.fn.fnamemodify(file, ":r") .. ".pdf"
                     if vim.fn.filereadable(pdf_file) == 1 then
-                        vim.fn.jobstart({ "xdg-open", pdf_file }, { detach = true })
+                        vim.ui.open(pdf_file)
                     end
                 end
             else
@@ -61,21 +68,27 @@ function M.build(opts)
 end
 
 function M.init_template()
+    if vim.fn.executable("report-tool") ~= 1 then
+        notify("report-tool executable not found in PATH.", vim.log.levels.WARN)
+        return
+    end
     vim.ui.input({ prompt = "Report subject (e.g. dsa, dbms, web): ", default = "dsa" }, function(subject)
         if not subject or subject == "" then return end
         vim.ui.input({ prompt = "Practical title / aim: " }, function(title)
             vim.ui.input({ prompt = "Output filename (optional, e.g. lab1.md): " }, function(filename)
-                local cmd = { "report-tool", "init", "--subject", subject }
+                local args = { "init", "--subject", subject }
                 if title and title ~= "" then
-                    table.insert(cmd, "--title")
-                    table.insert(cmd, title)
+                    table.insert(args, "--title")
+                    table.insert(args, title)
                 end
                 if filename and filename ~= "" then
-                    table.insert(cmd, filename)
+                    table.insert(args, filename)
                 end
 
-                local out = vim.fn.system(cmd)
-                if vim.v.shell_error == 0 then
+                local cmd = platform.resolve_cmd("report-tool", args)
+                local res = vim.system(cmd, { text = true }):wait()
+                local out = (res.stdout or "") .. (res.stderr or "")
+                if res.code == 0 then
                     notify(out:gsub("\n", " "), vim.log.levels.INFO)
                     local created = out:match("Created template: (%S+)")
                     if created and vim.fn.filereadable(created) == 1 then

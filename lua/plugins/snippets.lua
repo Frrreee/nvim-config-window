@@ -1,7 +1,7 @@
 return {
     "L3MON4D3/LuaSnip",
     event = "InsertEnter",
-    build = "make install_jsregexp",
+    build = (vim.fn.has("win32") == 0 and vim.fn.executable("make") == 1) and "make install_jsregexp" or nil,
     dependencies = {
         "rafamadriz/friendly-snippets",
     },

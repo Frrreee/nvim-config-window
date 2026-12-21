@@ -6,11 +6,13 @@
 -- before/independent of that in some start orders, so check the explicit
 -- Mason path as well as $PATH.
 
-local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
-local mason_packages = vim.fn.stdpath("data") .. "/mason/packages"
+local platform = require("utils.platform")
+
+local mason_bin = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin")
+local mason_packages = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "packages")
 
 local function executable_any(name)
-    for _, path in ipairs({ mason_bin .. "/" .. name, name }) do
+    for _, path in ipairs({ vim.fs.joinpath(mason_bin, name), name }) do
         if vim.fn.executable(path) == 1 then
             return path
         end
@@ -40,13 +42,17 @@ local function ts_ls_available()
         return false
     end
 
-    local bundled = read_json(mason_packages .. "/typescript-language-server/node_modules/typescript/package.json")
+    local bundled = read_json(
+        vim.fs.joinpath(mason_packages, "typescript-language-server", "node_modules", "typescript", "package.json")
+    )
     local version = bundled and bundled.version
 
     if not version then
-        local out = vim.fn.system({ "tsc", "--version" })
-        if vim.v.shell_error == 0 then
-            version = out:match("(%d+%.%d+%.%d+)")
+        local ok, res = pcall(function()
+            return vim.system(platform.resolve_cmd("tsc", { "--version" }), { text = true }):wait()
+        end)
+        if ok and res and res.code == 0 and res.stdout then
+            version = res.stdout:match("(%d+%.%d+%.%d+)")
         end
     end
 
@@ -129,6 +135,37 @@ local typescript_settings = {
     },
 }
 
+local clangd_query_drivers = platform.is_win
+    and table.concat({
+        "C:/Program Files/LLVM/bin/*",
+        "C:/msys64/ucrt64/bin/*",
+        "C:/msys64/mingw64/bin/*",
+        "C:/Program Files*/Arm GNU Toolchain*/bin/*",
+        vim.fs.normalize(vim.fs.joinpath(platform.home(), "scoop", "apps", "gcc", "current", "bin", "*")),
+        vim.fs.normalize(vim.fs.joinpath(platform.home(), "scoop", "apps", "mingw*", "current", "bin", "*")),
+        vim.fs.normalize(
+            vim.fs.joinpath(
+                vim.env.LOCALAPPDATA or platform.home(),
+                "Microsoft",
+                "WinGet",
+                "Packages",
+                "*gcc*",
+                "**",
+                "bin",
+                "*"
+            )
+        ),
+    }, ",")
+    or table.concat({
+        "/usr/bin/arm-none-eabi-*",
+        "/opt/homebrew/bin/*",
+        "/usr/local/bin/*",
+        "/usr/bin/*gcc*",
+        "/usr/bin/*g++",
+        "/usr/bin/clang*",
+        "/Library/Developer/CommandLineTools/usr/bin/*",
+    }, ",")
+
 return {
     -- ============================================================
     -- BASH
@@ -162,13 +199,7 @@ return {
             "--fallback-style=WebKit",
             "--log=error",
 
-            "--query-driver=/usr/bin/arm-none-eabi-*,"
-                .. "/opt/homebrew/bin/*,"
-                .. "/usr/local/bin/*,"
-                .. "/usr/bin/*gcc*,"
-                .. "/usr/bin/*g++,"
-                .. "/usr/bin/clang*,"
-                .. "/Library/Developer/CommandLineTools/usr/bin/*",
+            "--query-driver=" .. clangd_query_drivers,
         },
 
         filetypes = {
@@ -181,24 +212,22 @@ return {
         before_init = function(_, config)
             local root = config.root_dir or vim.fn.getcwd()
 
-            local platformio_ini = vim.fn.glob(root .. "/platformio.ini")
+            local platformio_ini = vim.fn.glob(vim.fs.joinpath(root, "platformio.ini"))
 
             local opts = vim.deepcopy(config.init_options or {})
 
             if platformio_ini ~= "" then
-                local compile_commands = root .. "/compile_commands.json"
+                local compile_commands = vim.fs.joinpath(root, "compile_commands.json")
 
                 local already_exists = vim.fn.filereadable(compile_commands) == 1
 
                 if not already_exists then
-                    vim.system({
-                        "pio",
-                        "run",
-                        "--target",
-                        "compiledb",
-                    }, {
-                        cwd = root,
-                    }, function(obj)
+                    vim.system(
+                        platform.resolve_cmd("pio", { "run", "--target", "compiledb" }),
+                        {
+                            cwd = root,
+                        },
+                        function(obj)
                         vim.schedule(function()
                             if obj.code ~= 0 then
                                 vim.notify(

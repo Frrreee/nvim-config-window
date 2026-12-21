@@ -21,6 +21,7 @@ return {
         "nvim-treesitter/nvim-treesitter",
     },
     opts = function()
+        local platform = require("utils.platform")
         local vault_path = vim.fn.expand("~/Documents/Obsidian Vault")
         if vim.fn.isdirectory(vault_path) == 0 then
             pcall(vim.fn.mkdir, vault_path, "p")
@@ -39,7 +40,7 @@ return {
         daily_notes = {
             folder = "daily_notes",
             date_format = "%Y-%m-%d",
-            alias_format = "%B %-d, %Y",
+            alias_format = platform.is_win and "%B %#d, %Y" or "%B %-d, %Y",
             default_tags = { "daily-notes" },
             template = nil,
         },

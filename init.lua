@@ -1,19 +1,49 @@
-local path_sep = vim.fn.has("win32") == 1 and ";" or ":"
-local extra_paths = {
-    "/opt/homebrew/bin",
-    "/opt/homebrew/sbin",
-    "/usr/local/bin",
-    "/usr/local/sbin",
-    vim.fn.expand("~/.cargo/bin"),
-    vim.fn.expand("~/.local/bin"),
-    vim.fn.stdpath("data") .. "/mason/bin",
-}
+local platform = require("utils.platform")
+local home = platform.home()
+local extra_paths = {}
+
+if platform.is_win then
+    if vim.env.APPDATA and vim.env.APPDATA ~= "" then
+        extra_paths[#extra_paths + 1] = vim.fs.joinpath(vim.env.APPDATA, "npm")
+    end
+    if vim.env.LOCALAPPDATA and vim.env.LOCALAPPDATA ~= "" then
+        extra_paths[#extra_paths + 1] = vim.fs.joinpath(vim.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links")
+        extra_paths[#extra_paths + 1] = vim.fs.joinpath(vim.env.LOCALAPPDATA, "Programs", "Lua", "bin")
+    end
+    extra_paths[#extra_paths + 1] = vim.fs.joinpath(home, "scoop", "shims")
+    extra_paths[#extra_paths + 1] = "C:/Program Files/LLVM/bin"
+    extra_paths[#extra_paths + 1] = "C:/msys64/ucrt64/bin"
+    extra_paths[#extra_paths + 1] = "C:/Program Files/Lua/bin"
+    extra_paths[#extra_paths + 1] = vim.fs.joinpath(home, ".platformio", "penv", "Scripts")
+    extra_paths[#extra_paths + 1] = vim.fs.joinpath(home, ".cargo", "bin")
+    extra_paths[#extra_paths + 1] = vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin")
+else
+    extra_paths = {
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+        "/usr/local/sbin",
+        vim.fs.joinpath(home, ".cargo", "bin"),
+        vim.fs.joinpath(home, ".local", "bin"),
+        vim.fs.joinpath(vim.fn.stdpath("data"), "mason", "bin"),
+    }
+end
+
+local current_path = vim.env.PATH or ""
+local path_set = {}
+for segment in string.gmatch(current_path, "[^" .. platform.path_sep .. "]+") do
+    local key = platform.is_win and vim.fs.normalize(segment):lower() or segment
+    path_set[key] = true
+end
 
 for _, p in ipairs(extra_paths) do
-    if vim.fn.isdirectory(p) == 1 and not string.find(vim.env.PATH or "", p, 1, true) then
-        vim.env.PATH = p .. path_sep .. (vim.env.PATH or "")
+    local candidate = platform.is_win and vim.fs.normalize(p):lower() or p
+    if p ~= "" and vim.fn.isdirectory(p) == 1 and not path_set[candidate] then
+        current_path = p .. platform.path_sep .. current_path
+        path_set[candidate] = true
     end
 end
+vim.env.PATH = current_path
 
 -- ── XDG Runtime Dir safety ─────────────────────────────────────────
 -- Prevents "Failed to start server: operation not permitted" spam in nvim.log
@@ -53,16 +83,15 @@ vim.g.sql_schema = {
 vim.g.loaded_node_provider = 0
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_ruby_provider = 0
-local python_path = vim.fn.expand("~/.venvs/neovim/bin/python")
-if vim.fn.executable(python_path) ~= 1 then
-    python_path = vim.fn.expand("~/.venvs/neovim/Scripts/python.exe")
-end
+local python_path = platform.is_win and vim.fs.joinpath(home, ".venvs", "neovim", "Scripts", "python.exe")
+    or vim.fs.joinpath(home, ".venvs", "neovim", "bin", "python")
 if vim.fn.executable(python_path) == 1 then
     vim.g.python3_host_prog = python_path
-elseif vim.fn.executable("python3") == 1 then
-    vim.g.python3_host_prog = vim.fn.exepath("python3")
-elseif vim.fn.executable("python") == 1 then
-    vim.g.python3_host_prog = vim.fn.exepath("python")
+else
+    local sys_python = platform.system_python()
+    if sys_python then
+        vim.g.python3_host_prog = sys_python
+    end
 end
 
 local function ensure_dir(path)
@@ -74,7 +103,7 @@ local cache_dir = vim.fn.stdpath("cache")
 local state_dir = vim.fn.stdpath("state")
 vim.g.user_disable_lazy_cache = not ensure_dir(cache_dir)
 vim.g.user_state_writable = ensure_dir(state_dir)
-vim.g.user_undo_writable = ensure_dir(state_dir .. "/undo")
+vim.g.user_undo_writable = ensure_dir(vim.fs.joinpath(state_dir, "undo"))
 
 if vim.loader then
     vim.loader.enable()

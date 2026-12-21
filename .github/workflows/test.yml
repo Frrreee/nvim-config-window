@@ -7,41 +7,70 @@ on:
 
 jobs:
   headless:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - uses: rhysd/action-setup-vim@v1
+        if: runner.os == 'Linux'
         with:
           neovim: true
           version: stable
 
       - name: Install tools (ripgrep, fd, tree-sitter CLI)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y ripgrep fd-find build-essential
           npm install -g tree-sitter-cli
 
       - name: Link config into place
+        if: runner.os == 'Linux'
         run: |
           mkdir -p ~/.config
           ln -s "$GITHUB_WORKSPACE" ~/.config/nvim
 
-      - name: Cache plugins
+      - name: Cache plugins (Linux)
+        if: runner.os == 'Linux'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/nvim/lazy
+          key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
+
+      - name: Install tools (Neovim, ripgrep, fd, MinGW, tree-sitter CLI)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install -y neovim ripgrep fd mingw
+          npm install -g tree-sitter-cli
+
+      - name: Link config into place (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$env:LOCALAPPDATA" -Force | Out-Null
+          if (Test-Path "$env:LOCALAPPDATA\nvim") {
+            Remove-Item "$env:LOCALAPPDATA\nvim" -Recurse -Force
+          }
+          New-Item -ItemType Junction -Path "$env:LOCALAPPDATA\nvim" -Target "$env:GITHUB_WORKSPACE"
+
+      - name: Cache plugins (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\nvim-data\lazy
           key: lazy-${{ runner.os }}-${{ hashFiles('lazy-lock.json') }}
 
       - name: Install plugins at the locked commits
         run: nvim --headless "+Lazy! restore" +qa
 
       - name: Install treesitter parsers
-        run: >
-          nvim --headless
-          "+lua require('nvim-treesitter').install({ 'python', 'cpp', 'typescript', 'bash', 'json', 'lua', 'markdown' }):wait(300000)"
-          +qa
+        run: nvim --headless "+lua require('nvim-treesitter').install({ 'python', 'cpp', 'typescript', 'bash', 'json', 'lua', 'markdown' }):wait(300000)" +qa
 
       - name: Run tests
-        run: nvim --headless -c 'luafile tests/run_tests.lua'
+        run: nvim --headless -c "luafile tests/run_tests.lua"

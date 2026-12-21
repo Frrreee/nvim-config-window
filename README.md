@@ -2,7 +2,7 @@
 
 Built to understand the editor, not just use it. Engineered for embedded hardware, high-performance C/C++, full-stack web, Jupyter data science, and distraction-free writing.
 
-![Neovim](https://img.shields.io/badge/Neovim-0.11+-blue.svg?style=flat-square&logo=neovim) ![Lua](https://img.shields.io/badge/Written_in-Lua-blue.svg?style=flat-square&logo=lua) ![Startup Time](https://img.shields.io/badge/Startup_Time-~150ms-green.svg?style=flat-square) ![Plugins](https://img.shields.io/badge/Plugins-113-orange.svg?style=flat-square)
+![Neovim](https://img.shields.io/badge/Neovim-0.11+-blue.svg?style=flat-square&logo=neovim) ![Lua](https://img.shields.io/badge/Written_in-Lua-blue.svg?style=flat-square&logo=lua) ![Startup Time](https://img.shields.io/badge/Startup_Time-~150ms-green.svg?style=flat-square) ![Plugins](https://img.shields.io/badge/Plugins-112-orange.svg?style=flat-square)
 
 <p align="center">
   <img src="assets/screenshot.png" alt="Neovim Overview" width="100%" />
@@ -63,7 +63,7 @@ Built to understand the editor, not just use it. Engineered for embedded hardwar
 - **🔍 Instant Search & Multi-Modal Pickers**: **`snacks.picker`** with image thumbnails, hidden dotfile search, and git status.
 - **🛡️ Interactive Diagnostic Callout Cards**: **`tiny-inline-diagnostic.nvim`** renders compiler-style curved callouts (`╭─`, `╰─`) directly under code errors.
 - **🤖 Multi-File Aware AI Agents**: **`CopilotChat.nvim`** + **`copilot.lua`** equipped with workspace read tools (`glob`, `grep`, `file`, `gitdiff`) and 1-key floating prompt modal (`<leader>Cq`).
-- **🔬 Embedded & Zephyr RTOS Automation**: **`overseer.nvim`** templates for `west build`, `west flash --erase`, `west debug`, and bare-metal ARM GDB DAP debugging (`arm-none-eabi-gdb`).
+- **🔬 Embedded Development (PlatformIO & Zephyr RTOS)**: Cross-platform **PlatformIO** workflows (`lua/commands/platformio.lua`) alongside **`overseer.nvim`** templates for Zephyr `west build`, `west flash --erase`, `west debug`, and bare-metal ARM GDB DAP debugging (`arm-none-eabi-gdb`).
 - **📊 Jupyter Data Science & REPL**: Cell-by-cell notebook execution with **`molten-nvim`**, inline image rendering, and **`vim-slime`**.
 - **📝 Obsidian & Markdown Studio**: Inline rendered callouts, Unicode tables, auto bullet lists, and live auto-sync preview (`<leader>np`).
 - **🎛️ Unified Distro-Grade `<leader>u` Hub**: Single-key toggles for diagnostics, inlay hints, line numbers, conceal, wrap, spellcheck, image hover, and transparency.
@@ -100,19 +100,20 @@ If you just want something that works out of the box, there are better options �
 │   │   ├── keymaps.lua         # Global keybindings
 │   │   ├── autocmds.lua        # Autocommands (format-on-save, yank highlight, etc.)
 │   │   └── lazy.lua            # lazy.nvim bootstrap & plugin loader
-│   ├── plugins/                # 70 plugin config files (one per plugin/group)
+│   ├── plugins/                # 64 plugin config files (one per plugin/group)
 │   │   ├── lsp.lua             # LSP client setup (native vim.lsp.config)
 │   │   ├── cmp.lua             # blink.cmp v1 completion UI & keymaps
 │   │   ├── snacks.lua          # Snacks picker, explorer, dashboard, zen
 │   │   ├── copilot.lua         # AI assistants (Copilot, CopilotChat)
 │   │   ├── treesitter.lua      # Syntax parsing & highlighting
-│   │   ├── zephyr.lua          # Zephyr RTOS overseer templates
+│   │   ├── zephyr.lua          # Zephyr RTOS overseer templates (alongside PlatformIO)
 │   │   ├── dap.lua             # Debug Adapter Protocol
 │   │   ├── molten.lua          # Jupyter notebook integration
 │   │   └── ...                 # Every other plugin
 │   ├── lsp/
 │   │   └── servers.lua         # Per-server LSP configurations
 │   ├── utils/
+│   │   ├── platform.lua        # Cross-platform OS/shell/path helpers (Linux, macOS, Windows)
 │   │   ├── theme.lua           # Dynamic theme engine (Matugen, 20+ schemes)
 │   │   ├── updater.lua         # 1-key config sync across machines
 │   │   ├── terminal_style.lua  # Terminal layout manager
@@ -122,13 +123,16 @@ If you just want something that works out of the box, there are better options �
 │   └── snippets/               # Custom LuaSnip snippets (C++, Python, JS, TS, TSX, HTML, Markdown)
 ├── ftdetect/                   # Custom filetype detection
 ├── ftplugin/                   # Per-filetype settings
-├── disabled_plugins/           # Archived / disabled plugin configs
 └── assets/                     # README screenshots
 ```
 
 ---
 
 ## Requirements
+
+### Cross-Platform & Native Windows Support
+
+All core modules, runners, dev servers, DB helpers, and embedded templates (`lua/utils/platform.lua`) support **Linux, macOS, and native Windows 10/11** (`pwsh` preferred, Windows PowerShell 5.1 / `cmd.exe` fallbacks). See [windows.md](windows.md) for the complete Windows setup guide.
 
 ### Minimum Version
 
@@ -190,7 +194,9 @@ The configuration uses a dedicated virtual environment for the Python provider a
 ```bash
 python3 -m venv ~/.venvs/neovim
 ~/.venvs/neovim/bin/pip install --upgrade pip
-~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
 ```
 
 #### Windows (PowerShell)
@@ -199,7 +205,9 @@ python3 -m venv ~/.venvs/neovim
 python -m venv "$HOME\.venvs\neovim"
 & "$HOME\.venvs\neovim\Scripts\pip.exe" install --upgrade pip
 & "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client `
-  ipykernel nbformat cairosvg pnglatex plotly pyperclip
+  ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# & "$HOME\.venvs\neovim\Scripts\pip.exe" install cairosvg pnglatex
 ```
 
 ### Optional Tools
@@ -219,7 +227,7 @@ Install these only if you need their specific workflows:
 
 - **macOS**: **Ghostty**, **Kitty**, or **WezTerm** — native support for the Kitty Graphics Protocol used by `snacks.image` and `molten-nvim` for floating in-terminal image rendering.
 - **Linux**: **Kitty** or **WezTerm**.
-- **Windows**: **WezTerm** or **Windows Terminal**.
+- **Windows**: **WezTerm** (supports the Kitty graphics protocol for `snacks.image` and `molten-nvim` inline images) or **Windows Terminal** (great general UX, no Kitty graphics protocol).
 
 ---
 
@@ -240,7 +248,9 @@ Install these only if you need their specific workflows:
     ```bash
     python3 -m venv ~/.venvs/neovim
     ~/.venvs/neovim/bin/pip install --upgrade pip
-    ~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+    ~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
     ```
 4. Launch Neovim:
     ```bash
@@ -265,7 +275,9 @@ Install these only if you need their specific workflows:
     ```bash
     python3 -m venv ~/.venvs/neovim
     ~/.venvs/neovim/bin/pip install --upgrade pip
-    ~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+    ~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
     ```
 4. Launch Neovim:
     ```bash
@@ -290,7 +302,7 @@ Install these only if you need their specific workflows:
     ```powershell
     python -m venv "$HOME\.venvs\neovim"
     & "$HOME\.venvs\neovim\Scripts\pip.exe" install --upgrade pip
-    & "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+    & "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
     ```
 4. Launch Neovim:
     ```powershell

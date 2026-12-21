@@ -20,6 +20,7 @@ local function read_state()
 end
 
 local function write_state(style_id)
+    vim.fn.mkdir(vim.fn.fnamemodify(state_file, ":h"), "p")
     local f = io.open(state_file, "w")
     if f then
         f:write(vim.json.encode({ style = style_id }))

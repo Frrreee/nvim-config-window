@@ -10,7 +10,7 @@ This file lists the packages and system dependencies required for full functiona
 - `git`, `ripgrep` (`rg`), `fd`, `tree-sitter-cli`, `node` + `npm`
 - A C/C++ compiler toolchain (GCC / Clang / MSVC) for Treesitter parser compilation and code runner
 - A Nerd Font (e.g. JetBrainsMono Nerd Font)
-- Optional: `lazygit`, `imagemagick`, `kitty` (Unix) or `Windows Terminal` (Windows)
+- Optional: `lazygit`, `imagemagick`, `pwsh`, `win32yank`, `diffutils`, `delta`, `lua`/`luajit`/`luarocks`, `kitty`/`ghostty` (Unix), or `WezTerm` (Windows/Unix for Kitty graphics protocol; `Windows Terminal` lacks Kitty graphics protocol)
 
 ---
 
@@ -54,7 +54,9 @@ python -m venv "$HOME\.venvs\neovim"
 
 # Upgrade pip and install required Neovim / Molten dependencies
 & "$HOME\.venvs\neovim\Scripts\pip.exe" install --upgrade pip
-& "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+& "$HOME\.venvs\neovim\Scripts\pip.exe" install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# & "$HOME\.venvs\neovim\Scripts\pip.exe" install cairosvg pnglatex
 ```
 
 ### 3. Clone and Setup the Configuration
@@ -92,7 +94,9 @@ Create the Python host environment:
 ```bash
 python -m venv ~/.venvs/neovim
 ~/.venvs/neovim/bin/pip install --upgrade pip
-~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
 ```
 
 ---
@@ -118,7 +122,9 @@ Create the Python host environment:
 ```bash
 python3 -m venv ~/.venvs/neovim
 ~/.venvs/neovim/bin/pip install --upgrade pip
-~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
 ```
 
 ---
@@ -146,7 +152,9 @@ brew install --cask font-jetbrains-mono-nerd-font
 ```bash
 python3 -m venv ~/.venvs/neovim
 ~/.venvs/neovim/bin/pip install --upgrade pip
-~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat cairosvg pnglatex plotly pyperclip
+~/.venvs/neovim/bin/pip install pynvim jupytext jupyter_client ipykernel nbformat plotly pyperclip
+# Optional (SVG/LaTeX rendering):
+# ~/.venvs/neovim/bin/pip install cairosvg pnglatex
 ```
 
 ### 4. Clone and Setup the Configuration
@@ -175,7 +183,10 @@ nvim
 - `python`, `pynvim`: Python provider, Molten notebook execution, and debugpy
 - `lazygit`: Floating interactive git interface (`<leader>gl`)
 - `Nerd Font`: Icons for filetypes, diagnostic glyphs, statuslines, and tabs
-- `imagemagick` & terminal graphics (`kitty`/`wezterm`/`windows terminal`): Terminal image rendering
+- `imagemagick` & terminal graphics (`kitty`/`ghostty`/`wezterm`): Terminal inline image rendering via the Kitty graphics protocol *(note: **Windows Terminal** lacks the Kitty graphics protocol; use **WezTerm** on Windows for inline images)*
+- `pwsh`, `win32yank`, `diffutils`, `delta`: Recommended Windows shell, clipboard helper, `undotree` diff binary, and side-by-side diffs for `tiny-code-action.nvim`
+- `lua` / `luajit` / `luarocks` *(optional)*: Standalone Lua tooling and syntax checks
+- Optional language/workflow toolchains: `pio` (PlatformIO CLI), `mariadb`/`mysql` client, `php`, `deno`, `go`, `rust` (`rustc`/`cargo`), `cmake` + `ninja`, custom `report-tool` (guarded if absent); `kde_code_bridge` is Linux/KDE Connect-only and automatically gated off on Windows
 
 ---
 

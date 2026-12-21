@@ -13,6 +13,8 @@
 ---   vim.g.dev_server_auto  (bool, default true) — master on/off switch
 ---   vim.g.dev_server_debug (bool, default false) — verbose notifications
 
+local platform = require("utils.platform")
+
 local M = {}
 
 --- Table of running servers.
@@ -39,12 +41,12 @@ end
 --- Walk *up* from `start_dir` until `predicate(dir)` returns truthy or root.
 --- Returns the matching directory or nil.
 local function walk_up(start_dir, predicate)
-    local dir = start_dir
+    local dir = vim.fs.normalize(start_dir)
     while true do
         if predicate(dir) then
             return dir
         end
-        local parent = vim.fn.fnamemodify(dir, ":h")
+        local parent = vim.fs.dirname(dir)
         if parent == dir then
             return nil
         end
@@ -105,13 +107,21 @@ end
 
 --- Check whether a server is already tracked for `root` or any ancestor.
 local function already_running(root)
+    local nroot = vim.fs.normalize(root)
     -- exact match
-    if M._servers[root] then
-        return M._servers[root]
+    if M._servers[nroot] then
+        return M._servers[nroot]
     end
+    local cmp_root = platform.is_win and nroot:lower() or nroot
     -- ancestor match (e.g. opened a sub-file of the same project)
     for tracked_root, entry in pairs(M._servers) do
-        if vim.startswith(root, tracked_root .. "/") then
+        local ntracked = vim.fs.normalize(tracked_root)
+        local cmp_tracked = platform.is_win and ntracked:lower() or ntracked
+        if cmp_root == cmp_tracked then
+            return entry
+        end
+        local prefix = vim.endswith(cmp_tracked, "/") and cmp_tracked or (cmp_tracked .. "/")
+        if vim.startswith(cmp_root, prefix) then
             return entry
         end
     end
@@ -135,12 +145,12 @@ function M.detect(bufnr)
     if bufpath == "" then
         return nil
     end
-    local buf_dir = vim.fn.fnamemodify(bufpath, ":p:h")
+    local buf_dir = vim.fs.normalize(vim.fn.fnamemodify(bufpath, ":p:h"))
 
     -- ── PHP detection ────────────────────────────────────────────────────────
     local php_root = walk_up(buf_dir, function(dir)
         for _, marker in ipairs(PHP_MARKERS) do
-            if is_file(dir .. "/" .. marker) then
+            if is_file(vim.fs.joinpath(dir, marker)) then
                 return true
             end
         end
@@ -155,9 +165,10 @@ function M.detect(bufnr)
         end
 
         local docroot = php_root
+        local public_dir = vim.fs.joinpath(php_root, "public")
         -- Laravel / Symfony style: prefer public/ if it has index.php
-        if is_file(php_root .. "/public/index.php") and is_dir(php_root .. "/public") then
-            docroot = php_root .. "/public"
+        if is_file(vim.fs.joinpath(public_dir, "index.php")) and is_dir(public_dir) then
+            docroot = public_dir
         end
 
         local port = find_free_port(8000)
@@ -170,7 +181,7 @@ function M.detect(bufnr)
 
     -- ── Mixed: HTML dir that also contains PHP files ─────────────────────────
     -- (e.g. opened style.css in a folder that has index.php)
-    local php_in_dir = #vim.fn.glob(buf_dir .. "/*.php", false, true) > 0
+    local php_in_dir = #vim.fn.glob(vim.fs.joinpath(buf_dir, "*.php"), false, true) > 0
     if php_in_dir then
         local docroot = buf_dir
         local port = find_free_port(8000)
@@ -184,12 +195,12 @@ function M.detect(bufnr)
     -- ── Vite / frontend detection ────────────────────────────────────────────
     local vite_root = walk_up(buf_dir, function(dir)
         for _, marker in ipairs(VITE_MARKERS) do
-            if is_file(dir .. "/" .. marker) then
+            if is_file(vim.fs.joinpath(dir, marker)) then
                 return true
             end
         end
         -- package.json with a "dev" script that includes vite/react/vue
-        local pkg = dir .. "/package.json"
+        local pkg = vim.fs.joinpath(dir, "package.json")
         if is_file(pkg) then
             local ok, data = pcall(vim.fn.json_decode, table.concat(vim.fn.readfile(pkg), "\n"))
             if ok and type(data) == "table" and type(data.scripts) == "table" then
@@ -208,7 +219,7 @@ function M.detect(bufnr)
 
     -- ── Static HTML ──────────────────────────────────────────────────────────
     local static_root = walk_up(buf_dir, function(dir)
-        return is_file(dir .. "/index.html")
+        return is_file(vim.fs.joinpath(dir, "index.html"))
     end)
 
     if static_root then
@@ -223,9 +234,12 @@ end
 
 --- Start `php -S 127.0.0.1:<port> -t <docroot>` and track the handle.
 local function start_php(root, docroot, port)
-    local handle
-    handle = vim.uv.spawn("php", {
-        args = { "-S", "127.0.0.1:" .. port, "-t", docroot },
+    local argv = platform.resolve_cmd("php", { "-S", "127.0.0.1:" .. port, "-t", docroot })
+    local cmd = argv[1]
+    local args = vim.list_slice(argv, 2)
+    local handle, pid
+    handle, pid = vim.uv.spawn(cmd, {
+        args = args,
         cwd = root,
         stdio = { nil, nil, nil },
         detached = false,
@@ -239,25 +253,28 @@ local function start_php(root, docroot, port)
         return false
     end
 
-    M._servers[root] = { kind = "php", port = port, handle = handle, docroot = docroot }
+    M._servers[root] = { kind = "php", port = port, handle = handle, pid = pid, docroot = docroot }
     info(string.format("PHP server started → http://127.0.0.1:%d  (%s)", port, docroot))
     return true
 end
 
 --- Detect the package manager from project root.
 local function pkg_manager(root)
-    if is_file(root .. "/pnpm-lock.yaml") then return "pnpm" end
-    if is_file(root .. "/yarn.lock") then return "yarn" end
+    if is_file(vim.fs.joinpath(root, "pnpm-lock.yaml")) then return "pnpm" end
+    if is_file(vim.fs.joinpath(root, "yarn.lock")) then return "yarn" end
     return "npm"
 end
 
 --- Start `npm run dev` (or pnpm/yarn) and track the handle.
 local function start_vite(root)
     local pm = pkg_manager(root)
-    local args = pm == "npm" and { "run", "dev" } or { "dev" }
+    local raw_args = pm == "npm" and { "run", "dev" } or { "dev" }
+    local argv = platform.resolve_cmd(pm, raw_args)
+    local cmd = argv[1]
+    local args = vim.list_slice(argv, 2)
 
-    local handle
-    handle = vim.uv.spawn(pm, {
+    local handle, pid
+    handle, pid = vim.uv.spawn(cmd, {
         args = args,
         cwd = root,
         stdio = { nil, nil, nil },
@@ -272,7 +289,7 @@ local function start_vite(root)
         return false
     end
 
-    M._servers[root] = { kind = "vite", port = nil, handle = handle }
+    M._servers[root] = { kind = "vite", port = nil, handle = handle, pid = pid }
     info(string.format("Vite dev server started via %s run dev  (%s)", pm, root))
     return true
 end
@@ -340,6 +357,7 @@ end
 
 --- Stop and clean up the server for `root`.
 function M.stop(root)
+    root = vim.fs.normalize(root)
     local entry = M._servers[root]
     if not entry then
         warn("No server tracked for " .. root)
@@ -347,8 +365,8 @@ function M.stop(root)
     end
 
     if entry.kind == "php" or entry.kind == "vite" then
-        if entry.handle and not entry.handle:is_closing() then
-            entry.handle:kill(15) -- SIGTERM
+        if entry.pid or (entry.handle and not entry.handle:is_closing()) then
+            platform.kill_tree(entry.handle, entry.pid)
         end
     elseif entry.kind == "static" then
         local ok, ls = pcall(require, "live-server")
