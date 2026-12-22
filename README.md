@@ -80,6 +80,8 @@ Built to understand the editor, not just use it. Engineered for embedded hardwar
 
 ## Who Built This
 
+> This fork ([Frrreee/nvim-config-window](https://github.com/Frrreee/nvim-config-window)) adds native Windows compatibility on top of the original upstream configuration by [MedhanshOO7](https://github.com/MedhanshOO7/nvim-config):
+
 I'm Medhansh — 18, based in Chandigarh. I build from scratch before I reach for a framework.
 Not out of stubbornness. Because the day something breaks, you need to know what's underneath it.
 

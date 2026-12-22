@@ -67,7 +67,7 @@ Rename-Item -Path "$env:LOCALAPPDATA\nvim" -NewName "nvim.bak" -ErrorAction Sile
 Rename-Item -Path "$env:LOCALAPPDATA\nvim-data" -NewName "nvim-data.bak" -ErrorAction SilentlyContinue
 
 # Clone this repo into Windows Neovim config directory
-git clone https://github.com/codebyneeraj/nvim-config.git "$env:LOCALAPPDATA\nvim"
+git clone https://github.com/Frrreee/nvim-config-window.git "$env:LOCALAPPDATA\nvim"
 
 # Launch Neovim
 nvim
@@ -165,7 +165,7 @@ mv ~/.config/nvim ~/.config/nvim.bak 2>/dev/null
 mv ~/.local/share/nvim ~/.local/share/nvim.bak 2>/dev/null
 
 # Clone this repo into macOS Neovim config directory
-git clone https://github.com/codebyneeraj/nvim-config.git ~/.config/nvim
+git clone https://github.com/Frrreee/nvim-config-window.git ~/.config/nvim
 
 # Launch Neovim
 nvim

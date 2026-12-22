@@ -140,7 +140,7 @@ Rename-Item -Path "$env:LOCALAPPDATA\nvim" -NewName "nvim.bak" -ErrorAction Sile
 Rename-Item -Path "$env:LOCALAPPDATA\nvim-data" -NewName "nvim-data.bak" -ErrorAction SilentlyContinue
 
 # 2. Clone the repository
-git clone https://github.com/codebyneeraj/nvim-config.git "$env:LOCALAPPDATA\nvim"
+git clone https://github.com/Frrreee/nvim-config-window.git "$env:LOCALAPPDATA\nvim"
 
 # 3. Launch Neovim
 nvim

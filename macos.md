@@ -173,7 +173,7 @@ mv ~/.local/state/nvim ~/.local/state/nvim.bak 2>/dev/null
 mv ~/.cache/nvim ~/.cache/nvim.bak 2>/dev/null
 
 # 2. Clone the repository
-git clone https://github.com/codebyneeraj/nvim-config.git ~/.config/nvim
+git clone https://github.com/Frrreee/nvim-config-window.git ~/.config/nvim
 
 # 3. Launch Neovim
 nvim
