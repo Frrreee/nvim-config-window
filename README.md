@@ -1,8 +1,12 @@
-# ✦ Neovim Configuration
+# ✦ Neovim Configuration (Windows-Native Fork)
+
+> [!NOTE]
+> This repository ([Frrreee/nvim-config-window](https://github.com/Frrreee/nvim-config-window)) is a **Windows-native fork** of [MedhanshOO7/nvim-config](https://github.com/MedhanshOO7/nvim-config).
+> It preserves full Linux and macOS support while adding native Windows compatibility via [`lua/utils/platform.lua`](lua/utils/platform.lua), PowerShell/`cmd.exe`-safe runners and tooling, Windows `clangd`/PATH discovery, `.cmd`/`.bat` shim resolution, process-tree cleanup, safe gating of Unix-only plugins (`kitty-scrollback.nvim`, `kde_code_bridge.lua`, `SIGUSR1`), `.gitattributes` LF hygiene, and a `windows-latest` CI matrix.
 
 Built to understand the editor, not just use it. Engineered for embedded hardware, high-performance C/C++, full-stack web, Jupyter data science, and distraction-free writing.
 
-![Neovim](https://img.shields.io/badge/Neovim-0.11+-blue.svg?style=flat-square&logo=neovim) ![Lua](https://img.shields.io/badge/Written_in-Lua-blue.svg?style=flat-square&logo=lua) ![Startup Time](https://img.shields.io/badge/Startup_Time-~150ms-green.svg?style=flat-square) ![Plugins](https://img.shields.io/badge/Plugins-112-orange.svg?style=flat-square)
+![Neovim](https://img.shields.io/badge/Neovim-0.11+-blue.svg?style=flat-square&logo=neovim) ![Lua](https://img.shields.io/badge/Written_in-Lua-blue.svg?style=flat-square&logo=lua) ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078D6.svg?style=flat-square) ![Startup Time](https://img.shields.io/badge/Startup_Time-~150ms-green.svg?style=flat-square) ![Plugins](https://img.shields.io/badge/Plugins-112-orange.svg?style=flat-square) ![Fork of](https://img.shields.io/badge/Fork_of-MedhanshOO7%2Fnvim--config-purple.svg?style=flat-square&logo=github)
 
 <p align="center">
   <img src="assets/screenshot.png" alt="Neovim Overview" width="100%" />
@@ -242,7 +246,7 @@ Install these only if you need their specific workflows:
     ```
 2. Clone this repository:
     ```bash
-    git clone https://github.com/codebyneeraj/nvim-config.git ~/.config/nvim
+    git clone https://github.com/Frrreee/nvim-config-window.git ~/.config/nvim
     ```
 3. Create the dedicated Python virtual environment:
     ```bash
@@ -269,7 +273,7 @@ Install these only if you need their specific workflows:
     ```
 2. Clone this repository:
     ```bash
-    git clone https://github.com/codebyneeraj/nvim-config.git ~/.config/nvim
+    git clone https://github.com/Frrreee/nvim-config-window.git ~/.config/nvim
     ```
 3. Create the dedicated Python virtual environment:
     ```bash
@@ -296,7 +300,7 @@ Install these only if you need their specific workflows:
     ```
 2. Clone this repository directly into your Windows Neovim directory:
     ```powershell
-    git clone https://github.com/codebyneeraj/nvim-config.git "$env:LOCALAPPDATA\nvim"
+    git clone https://github.com/Frrreee/nvim-config-window.git "$env:LOCALAPPDATA\nvim"
     ```
 3. Create the dedicated Python virtual environment (for Python LSP, Molten, and DAP support):
     ```powershell
@@ -819,6 +823,7 @@ If you run this configuration across multiple machines:
 
 ## Special Thanks
 
+- [MedhanshOO7/nvim-config](https://github.com/MedhanshOO7/nvim-config) — Original upstream Neovim configuration this Windows-native repository is forked from.
 - [LazyVim](https://github.com/LazyVim/LazyVim) & [folke](https://github.com/folke) — For `snacks.nvim`, `lazy.nvim`, `flash.nvim`, and setting the modern Neovim standard.
 - [NvChad](https://github.com/NvChad/NvChad) — For colorizer and dynamic aesthetic inspiration.
 - [AstroNvim](https://github.com/AstroNvim/AstroNvim) — For UI toggle concepts.
